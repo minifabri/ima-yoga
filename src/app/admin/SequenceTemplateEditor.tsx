@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertCircle, GripVertical, Plus, Trash2 } from "lucide-react";
-import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, closestCenter, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { COLORS } from "./colors";
@@ -44,7 +44,12 @@ export function SequenceTemplateEditor({ supabase, classType, onClose }: { supab
     };
   }, [supabase, classType.id]);
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  // Mouse: parte dopo pochi pixel. Dito e Apple Pencil: breve pressione,
+  // così lo scorrimento della pagina resta libero.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
+  );
 
   function handleDragEnd(e: DragEndEvent) {
     const { active, over } = e;
@@ -153,7 +158,7 @@ function TemplateSectionRow({ section, onToggle, onRename, onRemove }: { section
       className="flex items-center gap-2 p-2.5 rounded-xl"
       style={{ background: section.enabled ? COLORS.card : COLORS.subtle, border: `1px solid ${COLORS.border}`, opacity: isDragging ? 0.6 : 1, transform: CSS.Transform.toString(transform), transition }}
     >
-      <button {...attributes} {...listeners} className="cursor-grab flex items-center" style={{ color: COLORS.inkSoft, touchAction: "none" }} title="Trascina per riordinare">
+      <button {...attributes} {...listeners} className="cursor-grab flex items-center touch-hit" style={{ color: COLORS.inkSoft, touchAction: "none", WebkitTouchCallout: "none" }} title="Trascina per riordinare">
         <GripVertical size={15} />
       </button>
       <input

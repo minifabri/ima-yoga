@@ -1403,3 +1403,30 @@ input[type="time"]::-webkit-date-and-time-value {
 .cover-overlay-content .practice-modes + .cover-btn {
   margin-top: 32px;
 }
+
+/* ---- Touch (iPad, telefono) ----
+   .touch-hit: allarga l'area toccabile di maniglie e icone piccole fino a
+   ~44 px senza cambiare il layout.
+   .hover-reveal: controlli che col mouse compaiono al passaggio; senza hover
+   (dito, Apple Pencil) restano sempre visibili. */
+@media (pointer: coarse) {
+  .touch-hit {
+    position: relative;
+  }
+  .touch-hit::after {
+    content: "";
+    position: absolute;
+    inset: -12px -10px;
+  }
+}
+@media (hover: none) {
+  .hover-reveal {
+    opacity: 1 !important;
+  }
+}
+@media (pointer: coarse) {
+  .hover-reveal {
+    min-width: 24px;
+    min-height: 24px;
+  }
+}

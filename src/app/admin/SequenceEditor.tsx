@@ -32,7 +32,8 @@ import {
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   useDraggable,
@@ -87,6 +88,8 @@ function uid(): string {
 
 type CSSVarStyle = CSSProperties & Record<`--${string}`, string>;
 
+const TOUCH_DRAG_DELAY_MS = 180;
+const TOUCH_DRAG_TOLERANCE_PX = 8;
 const PALETTE_WIDTH_STORAGE_KEY = "ima-yoga:sequence-editor:palette-width";
 const DEFAULT_PALETTE_WIDTH = 260;
 const MIN_PALETTE_WIDTH = 220;
@@ -442,6 +445,10 @@ export function SequenceEditor({
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [flashUid, setFlashUid] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  // Tablet in verticale (es. iPad 11" a 820 px) o finestra in Split View:
+  // editor completo a tutta larghezza, catalogo in un pannello a scomparsa.
+  const [isTablet, setIsTablet] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [pickerTarget, setPickerTarget] = useState<{ sectionUid: string; blockUid: string | null; itemUid?: string } | null>(null);
   const [editingPose, setEditingPose] = useState<PoseCatalogItem | null>(null);
   // Posa aperta nel dettaglio di sola lettura dall'anteprima scheda.
@@ -486,11 +493,21 @@ export function SequenceEditor({
     // layout a colonna singola con "Aggiungi dal catalogo" al posto del
     // drag dalla palette — il riordino (drag-and-drop + frecce) resta
     // disponibile su entrambi i layout.
-    const mq = window.matchMedia("(max-width: 1023px)");
-    const update = () => setIsMobile(mq.matches);
+    // Fra 768 e 1023 px (tablet in verticale, Split View) si usa l'editor
+    // completo con il catalogo in un pannello a scomparsa.
+    const mq = window.matchMedia("(max-width: 767px)");
+    const mqTablet = window.matchMedia("(min-width: 768px) and (max-width: 1023px)");
+    const update = () => {
+      setIsMobile(mq.matches);
+      setIsTablet(mqTablet.matches);
+    };
     update();
     mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
+    mqTablet.addEventListener("change", update);
+    return () => {
+      mq.removeEventListener("change", update);
+      mqTablet.removeEventListener("change", update);
+    };
   }, []);
 
   useEffect(() => {
@@ -564,7 +581,13 @@ export function SequenceEditor({
     setClientIds((cur) => cur.filter((x) => x !== id));
   }
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  // Mouse: il trascinamento parte dopo pochi pixel. Dito e Apple Pencil (iPad):
+  // serve una breve pressione, così lo scorrimento della pagina e del
+  // catalogo resta libero e non parte un trascinamento per sbaglio.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: TOUCH_DRAG_DELAY_MS, tolerance: TOUCH_DRAG_TOLERANCE_PX } }),
+  );
   const dragUi = useMemo(() => ({ target: dropTarget, flashUid }), [dropTarget, flashUid]);
   const sectionDropIndex = dropTarget?.kind === "section" ? dropTarget.index : null;
 
@@ -573,6 +596,9 @@ export function SequenceEditor({
     const activeUid = String(e.active.id);
     setDropTarget(null);
     if (data?.type === "palette") {
+      // Sul tablet il pannello del catalogo copre parte della sequenza: lo
+      // si chiude (resta montato) per liberare tutta l'area di rilascio.
+      setPaletteOpen(false);
       const parent = parentOfPose(poseById, data.pose);
       setActiveDrag({ kind: "pose", label: poseDisplayName(data.pose, parent), image: poseDisplayImage(data.pose, parent) });
     } else if (data?.type === "item") {
@@ -699,6 +725,7 @@ export function SequenceEditor({
     function handleUp() {
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
       setPaletteWidth((current) => {
         try {
           window.localStorage.setItem(PALETTE_WIDTH_STORAGE_KEY, String(current));
@@ -710,6 +737,7 @@ export function SequenceEditor({
     }
     window.addEventListener("pointermove", handleMove);
     window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp, { once: true });
   }
 
   function moveRowByIndex(sectionUid: string, idx: number, delta: number) {
@@ -1285,7 +1313,7 @@ export function SequenceEditor({
               </div>
             ) : (
               <div
-                className="grid grid-cols-1 lg:[grid-template-columns:minmax(0,1fr)_16px_var(--palette-w)] gap-y-4 mb-3"
+                className="grid grid-cols-1 lg:[grid-template-columns:minmax(0,1fr)_24px_var(--palette-w)] gap-y-4 mb-3"
                 style={{ "--palette-w": `${paletteWidth}px` } as CSSVarStyle}
               >
                 <div>
@@ -1341,8 +1369,53 @@ export function SequenceEditor({
                   <div style={{ width: 3, height: 44, borderRadius: 999, background: COLORS.border }} />
                 </div>
 
-                <PosePalette supabase={supabase} poseCatalog={poseCatalog} poseCategories={poseCategories} onPoseCatalogUpdated={onPoseCatalogUpdated} />
+                {!isTablet && <PosePalette supabase={supabase} poseCatalog={poseCatalog} poseCategories={poseCategories} onPoseCatalogUpdated={onPoseCatalogUpdated} />}
               </div>
+            )}
+
+            {isTablet && (
+              <>
+                {!paletteOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setPaletteOpen(true)}
+                    className="fixed z-40 flex items-center gap-2 px-4 rounded-full font-semibold"
+                    style={{ right: 16, bottom: "calc(16px + env(safe-area-inset-bottom))", minHeight: 48, fontSize: 14, background: COLORS.primary, color: "#fff", boxShadow: "0 6px 18px rgba(0,0,0,0.2)" }}
+                    aria-expanded={false}
+                    aria-controls="sequence-palette-drawer"
+                  >
+                    <Sparkles size={16} /> Catalogo
+                  </button>
+                )}
+                {paletteOpen && <div className="fixed inset-0 z-40" style={{ background: "rgba(0,0,0,0.18)" }} onClick={() => setPaletteOpen(false)} aria-hidden="true" />}
+                <div
+                  id="sequence-palette-drawer"
+                  role="dialog"
+                  aria-label="Catalogo posizioni"
+                  aria-hidden={!paletteOpen}
+                  className="fixed z-50 top-0 bottom-0 right-0 flex flex-col"
+                  style={{
+                    width: "min(380px, 85vw)",
+                    padding: "12px 12px calc(12px + env(safe-area-inset-bottom))",
+                    background: COLORS.bg,
+                    borderLeft: `1px solid ${COLORS.border}`,
+                    boxShadow: paletteOpen ? "-8px 0 24px rgba(0,0,0,0.18)" : "none",
+                    transform: paletteOpen ? "translateX(0)" : "translateX(105%)",
+                    transition: "transform 200ms ease",
+                    visibility: paletteOpen || activeDrag ? "visible" : "hidden",
+                  }}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span style={{ fontSize: 12, color: COLORS.inkSoft }}>Tieni premuta una posizione e trascinala nella sequenza</span>
+                    <button type="button" onClick={() => setPaletteOpen(false)} aria-label="Chiudi catalogo" className="flex items-center justify-center rounded-full" style={{ width: 44, height: 44, color: COLORS.inkSoft }}>
+                      <X size={18} />
+                    </button>
+                  </div>
+                  <div className="flex-1 min-h-0 flex flex-col">
+                    <PosePalette supabase={supabase} poseCatalog={poseCatalog} poseCategories={poseCategories} onPoseCatalogUpdated={onPoseCatalogUpdated} inDrawer />
+                  </div>
+                </div>
+              </>
             )}
           </DragUiContext.Provider>
 
@@ -1780,7 +1853,7 @@ function SectionEditor({
     >
       <DropLine side={dropLine} gap={10} />
       <div className="flex items-center gap-2 p-2.5">
-        <button {...attributes} {...listeners} className="cursor-grab flex items-center" style={{ color: COLORS.inkSoft, touchAction: "none" }} title="Trascina per riordinare">
+        <button {...attributes} {...listeners} className="cursor-grab flex items-center touch-hit" style={{ color: COLORS.inkSoft, touchAction: "none", WebkitTouchCallout: "none" }} title="Trascina per riordinare">
           <GripVertical size={15} />
         </button>
         <div className="flex flex-col">
@@ -1987,7 +2060,7 @@ function ItemRow({
     >
       <DropLine side={dropLine} />
       <div className="flex items-center gap-2">
-        <button {...attributes} {...listeners} className="cursor-grab flex items-center" style={{ color: COLORS.inkSoft, touchAction: "none" }} title="Trascina per riordinare">
+        <button {...attributes} {...listeners} className="cursor-grab flex items-center touch-hit" style={{ color: COLORS.inkSoft, touchAction: "none", WebkitTouchCallout: "none" }} title="Trascina per riordinare">
           <GripVertical size={14} />
         </button>
         <div className="flex flex-col">
@@ -2274,7 +2347,7 @@ function BlockCard({
     <div ref={setNodeRef} className="flex items-start gap-2" style={{ position: "relative", opacity: isDragging ? 0.4 : 1 }}>
       <DropLine side={dropLine} />
       <div className="flex items-center gap-1 mt-2.5">
-        <button {...attributes} {...listeners} className="cursor-grab flex items-center" style={{ color: COLORS.inkSoft, touchAction: "none" }} title="Trascina per riordinare">
+        <button {...attributes} {...listeners} className="cursor-grab flex items-center touch-hit" style={{ color: COLORS.inkSoft, touchAction: "none", WebkitTouchCallout: "none" }} title="Trascina per riordinare">
           <GripVertical size={14} />
         </button>
         <div className="flex flex-col">
@@ -2400,7 +2473,7 @@ function MobileSectionCard({
     >
       <DropLine side={dropLine} gap={10} />
       <div className="flex items-center gap-1.5 p-2.5">
-        <button {...attributes} {...listeners} className="cursor-grab flex items-center" style={{ color: COLORS.inkSoft, touchAction: "none" }} title="Trascina per riordinare">
+        <button {...attributes} {...listeners} className="cursor-grab flex items-center touch-hit" style={{ color: COLORS.inkSoft, touchAction: "none", WebkitTouchCallout: "none" }} title="Trascina per riordinare">
           <GripVertical size={15} />
         </button>
         <div className="flex flex-col">
@@ -2737,11 +2810,13 @@ function PosePalette({
   poseCatalog,
   poseCategories,
   onPoseCatalogUpdated,
+  inDrawer = false,
 }: {
   supabase: SupabaseClient;
   poseCatalog: PoseCatalogItem[];
   poseCategories: PoseCategory[];
   onPoseCatalogUpdated: (pose: PoseCatalogItem) => void;
+  inDrawer?: boolean;
 }) {
   const { macro, setMacro, categoryFilter, setCategoryFilter, query, setQuery, categoriesForMacro, filtered } = usePoseFilter(poseCatalog, poseCategories);
   const [creatingPose, setCreatingPose] = useState(false);
@@ -2749,7 +2824,7 @@ function PosePalette({
   return (
     <>
       <div
-        className="p-3.5 rounded-2xl lg:sticky lg:top-3 lg:max-h-[calc(100dvh-160px)] flex flex-col"
+        className={inDrawer ? "p-3.5 rounded-2xl flex flex-col flex-1 min-h-0" : "p-3.5 rounded-2xl lg:sticky lg:top-3 lg:max-h-[calc(100dvh-160px)] flex flex-col"}
         style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, boxShadow: `0 1px 2px ${withAlpha(COLORS.ink, 4)}` }}
       >
         <div className="flex items-center gap-1.5 mb-3">
@@ -2763,7 +2838,7 @@ function PosePalette({
           <Plus size={13} /> Nuova posizione
         </button>
 
-        <div className="overflow-y-auto overflow-x-hidden max-h-[60vh] lg:max-h-none lg:flex-1" style={{ minHeight: 0 }}>
+        <div className={inDrawer ? "overflow-y-auto overflow-x-hidden flex-1" : "overflow-y-auto overflow-x-hidden max-h-[60vh] lg:max-h-none lg:flex-1"} style={{ minHeight: 0, overscrollBehavior: "contain" }}>
           <div className="flex flex-col gap-1 pr-0.5">
             {filtered.map((p) => (
               <PaletteThumb key={p.id} pose={p} parentPose={p.parentPoseId ? poseCatalog.find((x) => x.id === p.parentPoseId) : undefined} />
@@ -2811,7 +2886,13 @@ function PaletteThumb({ pose, parentPose }: { pose: PoseCatalogItem; parentPose?
         background: isDragging ? withAlpha(COLORS.primary, 10) : COLORS.bg,
         border: `1px solid ${isDragging ? COLORS.primary : COLORS.border}`,
         opacity: isDragging ? 0.5 : 1,
-        touchAction: "none",
+        minHeight: 44,
+        // Il catalogo deve poter scorrere col dito: il trascinamento parte
+        // con una breve pressione (TouchSensor), non al primo movimento.
+        touchAction: "manipulation",
+        WebkitTouchCallout: "none",
+        WebkitUserSelect: "none",
+        userSelect: "none",
       }}
       onMouseEnter={(e) => {
         if (!isDragging) e.currentTarget.style.background = withAlpha(COLORS.primary, 7);

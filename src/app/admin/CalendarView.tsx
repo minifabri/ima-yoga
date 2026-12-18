@@ -303,7 +303,7 @@ export function CalendarView({
                           {clipboard && (
                             <button
                               onClick={() => onPasteClass(key)}
-                              className="opacity-0 group-hover:opacity-100 transition flex items-center justify-center"
+                              className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
                               style={{ width: 16, height: 16, borderRadius: 5, background: COLORS.subtle, color: COLORS.primaryDark }}
                               title="Incolla la classe copiata"
                             >
@@ -312,7 +312,7 @@ export function CalendarView({
                           )}
                           <button
                             onClick={() => onAddClass(d)}
-                            className="opacity-0 group-hover:opacity-100 transition flex items-center justify-center"
+                            className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
                             style={{ width: 16, height: 16, borderRadius: 5, background: COLORS.subtle, color: COLORS.primaryDark }}
                             title="Aggiungi classe"
                           >
@@ -320,7 +320,7 @@ export function CalendarView({
                           </button>
                           <button
                             onClick={() => onAddPersonalClass(d)}
-                            className="opacity-0 group-hover:opacity-100 transition flex items-center justify-center"
+                            className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
                             style={{ width: 16, height: 16, borderRadius: 5, background: COLORS.subtle, color: COLORS.primaryDark }}
                             title="Aggiungi lezione individuale"
                           >
@@ -407,7 +407,7 @@ export function CalendarView({
                           {clipboard && (
                             <button
                               onClick={() => onPasteClass(key)}
-                              className="opacity-0 group-hover:opacity-100 transition flex items-center justify-center"
+                              className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
                               style={{ width: 18, height: 18, borderRadius: 6, background: COLORS.subtle, color: COLORS.primaryDark }}
                               title="Incolla la classe copiata"
                             >
@@ -416,7 +416,7 @@ export function CalendarView({
                           )}
                           <button
                             onClick={() => onAddClass(d)}
-                            className="opacity-0 group-hover:opacity-100 transition flex items-center justify-center"
+                            className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
                             style={{ width: 18, height: 18, borderRadius: 6, background: COLORS.subtle, color: COLORS.primaryDark }}
                             title="Aggiungi classe"
                           >
@@ -424,7 +424,7 @@ export function CalendarView({
                           </button>
                           <button
                             onClick={() => onAddPersonalClass(d)}
-                            className="opacity-0 group-hover:opacity-100 transition flex items-center justify-center"
+                            className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
                             style={{ width: 18, height: 18, borderRadius: 6, background: COLORS.subtle, color: COLORS.primaryDark }}
                             title="Aggiungi lezione individuale"
                           >
@@ -459,14 +459,14 @@ export function CalendarView({
                       <div className="flex flex-col items-start gap-1 flex-1 justify-center">
                         <button
                           onClick={() => onAddClass(d)}
-                          className="opacity-0 group-hover:opacity-100 transition text-left"
+                          className="opacity-0 group-hover:opacity-100 hover-reveal transition text-left"
                           style={{ fontSize: 10.5, color: COLORS.inkSoft, paddingLeft: 2 }}
                         >
                           + aggiungi classe
                         </button>
                         <button
                           onClick={() => onAddPersonalClass(d)}
-                          className="opacity-0 group-hover:opacity-100 transition text-left"
+                          className="opacity-0 group-hover:opacity-100 hover-reveal transition text-left"
                           style={{ fontSize: 10.5, color: COLORS.inkSoft, paddingLeft: 2 }}
                         >
                           + individuale

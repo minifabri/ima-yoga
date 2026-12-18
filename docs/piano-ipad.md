@@ -1,6 +1,6 @@
 # Ima Yoga — Piano di ottimizzazione per iPad Air 11"
 
-Stato: proposto il 18/12/2026, da avviare. Focus: area admin, in particolare creazione delle sequenze e catalogo delle pose.
+Stato: blocco 1 fatto il 18/12/2026 (editor sequenze, template, calendario). Catalogo delle pose ancora da fare. Focus: area admin, in particolare creazione delle sequenze e catalogo delle pose.
 Dispositivo di riferimento: iPad Air 11" — 820 px CSS in verticale, 1180 px in orizzontale. Deve funzionare anche in Split View e Stage Manager (finestre più strette).
 
 ## Comune
@@ -14,11 +14,11 @@ Problemi trovati:
 - `isMobile` = `max-width: 1023px`: in verticale l'iPad 11" riceve il layout del telefono, in orizzontale quello desktop.
 - Il divisore che ridimensiona la palette (`cursor-col-resize`) funziona solo col mouse.
 
-Interventi:
-- Sensori separati: mouse con soglia di distanza, touch/Pencil con breve pressione (`delay` + `tolerance`); maniglie di trascinamento dedicate con `touch-action: none`; scorrimento automatico vicino ai bordi.
-- Alternativa al trascinamento: aggiunta di una posa con un tocco (in fondo o dopo quella selezionata), sposta su/giù.
-- Layout tablet: in orizzontale palette sempre affiancata; in verticale palette in pannello a scomparsa; trascinamento diretto dalla palette alla sequenza.
-- Divisore della palette utilizzabile col dito (Pointer Events).
+Interventi (✅ = fatto nel blocco 1):
+- ✅ Sensori separati: mouse con soglia di distanza, touch/Pencil con breve pressione (`delay` + `tolerance`); maniglie di trascinamento dedicate con `touch-action: none`; scorrimento automatico vicino ai bordi (autoscroll di dnd-kit, attivo di default). Il catalogo ora scorre col dito: il trascinamento di una posa parte con una pressione di 180 ms.
+- ✅ Alternativa al trascinamento: già presente (pulsanti sposta su/giù e «Aggiungi dal catalogo» che apre il selettore). Aree toccabili delle maniglie allargate a ~44 px (`.touch-hit`).
+- ✅ Layout tablet: in orizzontale (≥1024 px) palette affiancata; fra 768 e 1023 px editor completo con il catalogo in un pannello a scomparsa (pulsante «Catalogo»), che si chiude da solo quando trascini una posa nella sequenza. Sotto 768 px resta il layout telefono.
+- ✅ Divisore della palette: già a Pointer Events, ora più largo (24 px) e gestisce `pointercancel`.
 - Da valutare: selezione multipla, duplica blocco, Annulla.
 
 ## 2. Catalogo delle pose (`PoseCatalogView.tsx`, `PoseEditModal.tsx`, `PoseImageUploader.tsx`)
@@ -28,7 +28,7 @@ Interventi:
 - Modifica di più pose insieme (es. tag).
 
 ## 3. Calendario (`CalendarView.tsx`)
-- Diversi pulsanti sono `opacity-0 group-hover:opacity-100`: su touch non si vedono. Renderli sempre visibili quando `hover: none`.
+- ✅ I pulsanti `opacity-0 group-hover:opacity-100` hanno la classe `.hover-reveal`: con `hover: none` sono sempre visibili, e su touch diventano almeno 24 px.
 
 ## Verifica
 - Test su viewport 820×1180 e 1180×820 e in Split View; prova reale su iPad con dito e Pencil.
