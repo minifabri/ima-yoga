@@ -1,9 +1,11 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   AlertCircle,
+  ArrowLeft,
   Bell,
   BookOpen,
   BookPlus,
@@ -21,6 +23,7 @@ import {
   Repeat,
   Repeat2,
   Rows3,
+  Save,
   Search,
   Share2,
   Sparkles,
@@ -51,6 +54,7 @@ import { Field, Modal, Switch, inputStyle } from "./ui";
 import { swapSides } from "./utils";
 import { saveSequence, deleteSequence, fetchSequenceTemplate } from "./data";
 import { notifySequenceAssigned } from "./actions";
+import { setLeaveGuard } from "./leaveGuard";
 import { PoseEditModal } from "./PoseEditModal";
 import { DrishtiPicker } from "./DrishtiPicker";
 import { EmailPreviewModal } from "./EmailPreviewModal";
@@ -400,8 +404,9 @@ export function SequenceEditor({
   onPoseCatalogUpdated: (pose: PoseCatalogItem) => void;
   onSaved: (s: Sequence) => void;
   onDeleted?: (id: string) => void;
-  onClose?: () => void;
+  onClose: () => void;
 }) {
+  const router = useRouter();
   const [classTypeId, setClassTypeId] = useState<string>(sequence?.classTypeId ?? classTypes[0]?.id ?? "");
   const [name, setName] = useState(sequence?.name ?? "");
   const [description, setDescription] = useState(sequence?.description ?? "");
@@ -435,6 +440,14 @@ export function SequenceEditor({
     setUndoStack((stack) => stack.slice(0, -1));
     setSections(previous);
   }
+  // Ultimo stato salvato (o di partenza): serve a sapere se ci sono modifiche
+  // da salvare. Le sezioni sono immutabili, quindi basta confrontare il
+  // riferimento (e "Annulla" fino allo stato salvato torna a "tutto salvato").
+  const meta = JSON.stringify([name, description, clientIds, guestName, visibility]);
+  const [baseline, setBaseline] = useState({ sections, meta, classTypeId });
+  const dirty = baseline.sections !== sections || baseline.meta !== meta || baseline.classTypeId !== classTypeId;
+  // Uscita richiesta con modifiche non salvate: in attesa della scelta.
+  const [pendingLeave, setPendingLeave] = useState<{ proceed: () => void } | null>(null);
   const [loadingTemplate, setLoadingTemplate] = useState(!sequence);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -449,7 +462,7 @@ export function SequenceEditor({
   // editor completo a tutta larghezza, catalogo in un pannello a scomparsa.
   const [isTablet, setIsTablet] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [pickerTarget, setPickerTarget] = useState<{ sectionUid: string; blockUid: string | null; itemUid?: string } | null>(null);
+  const [pickerTarget, setPickerTarget] = useState<{ sectionUid: string; blockUid: string | null; itemUid?: string; chooseSection?: boolean } | null>(null);
   const [editingPose, setEditingPose] = useState<PoseCatalogItem | null>(null);
   // Posa aperta nel dettaglio di sola lettura dall'anteprima scheda.
   const [detailPoseId, setDetailPoseId] = useState<string | null>(null);
@@ -510,6 +523,39 @@ export function SequenceEditor({
     };
   }, []);
 
+  const guardLeave = dirty || saving;
+  useEffect(() => {
+    if (!guardLeave) return;
+    const ask = (proceed: () => void) => setPendingLeave({ proceed });
+    setLeaveGuard(ask);
+    // Link interni (Home, Calendario, Clienti…): fermati prima che li gestisca Next.
+    function onClick(e: MouseEvent) {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!link || link.target === "_blank" || link.hasAttribute("download") || link.origin !== window.location.origin) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const href = link.pathname + link.search + link.hash;
+      ask(() => router.push(href));
+    }
+    // Chiusura o ricarica della pagina: avviso del browser.
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      e.preventDefault();
+    }
+    window.addEventListener("click", onClick, true);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      setLeaveGuard(null);
+      window.removeEventListener("click", onClick, true);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [guardLeave, router]);
+
+  function requestClose() {
+    if (guardLeave) setPendingLeave({ proceed: onClose });
+    else onClose();
+  }
+
   useEffect(() => {
     if (!flashUid) return;
     const t = setTimeout(() => setFlashUid(null), 1100);
@@ -533,14 +579,18 @@ export function SequenceEditor({
     fetchSequenceTemplate(supabase, classTypeId)
       .then((t) => {
         if (!cancelled) {
-          setSections(sectionsFromTemplate(t));
+          const next = sectionsFromTemplate(t);
+          setSections(next);
           setUndoStack([]);
+          setBaseline((b) => ({ ...b, sections: next, classTypeId }));
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setSections([]);
+          const next: EditSection[] = [];
+          setSections(next);
           setUndoStack([]);
+          setBaseline((b) => ({ ...b, sections: next, classTypeId }));
         }
       })
       .finally(() => {
@@ -952,7 +1002,43 @@ export function SequenceEditor({
     [sections, poseById, autoInheritDrishti]
   );
 
-  async function handleSave() {
+  // Pulsante "Posizione" sempre a portata di mano: apre il catalogo puntando
+  // alla sezione che si sta guardando (quella a metà schermo), modificabile
+  // dal selettore stesso.
+  function openQuickAdd() {
+    const enabled = sections.filter((s) => s.enabled);
+    if (enabled.length === 0) {
+      const sectionUid = uid();
+      setSectionsWithHistory((cur) => [...cur, { uid: sectionUid, kind: "custom", label: "Nuova sezione", enabled: true, rows: [] }]);
+      setPickerTarget({ sectionUid, blockUid: null, chooseSection: true });
+      return;
+    }
+    const middle = window.innerHeight / 2;
+    let best = { uid: enabled[0].uid, distance: Infinity };
+    for (const s of enabled) {
+      const rect = document.querySelector(`[data-seq-uid="${s.uid}"]`)?.getBoundingClientRect();
+      if (!rect) continue;
+      const distance = middle < rect.top ? rect.top - middle : middle > rect.bottom ? middle - rect.bottom : 0;
+      if (distance < best.distance) best = { uid: s.uid, distance };
+    }
+    setPickerTarget({ sectionUid: best.uid, blockUid: null, chooseSection: true });
+  }
+
+  // Porta a schermo la voce appena aggiunta (o la sua sezione, se è chiusa).
+  function revealItem(itemUid: string, sectionUid: string) {
+    setFlashUid(itemUid);
+    setTimeout(() => {
+      const el = document.querySelector(`[data-seq-uid="${itemUid}"]`) ?? document.querySelector(`[data-seq-uid="${sectionUid}"]`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+  }
+
+  // Salva restando nell'editor. Restituisce true se è andato a buon fine.
+  async function handleSave(): Promise<boolean> {
+    if (saving || loadingTemplate) return false;
+    // Stato di questo salvataggio: ciò che si modifica mentre è in corso
+    // resta segnato come "da salvare".
+    const snapshot = { sections, meta, classTypeId };
     setSaving(true);
     setError("");
     try {
@@ -1035,9 +1121,15 @@ export function SequenceEditor({
         }).catch(() => {});
       }
 
+      setNotifyEmail(false);
+      setNotifySiteNotice(false);
+      setExcludedNotifyIds([]);
+      setBaseline(snapshot);
       onSaved(saved);
+      return true;
     } catch {
-      setError("Errore nel salvataggio della sequenza.");
+      setError("Salvataggio non riuscito. Le modifiche sono ancora qui, riprova.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -1075,13 +1167,21 @@ export function SequenceEditor({
   }
 
   return (
-    <div>
+    // Spazio in fondo per la barra flottante, che altrimenti coprirebbe gli ultimi controlli.
+    <div style={{ paddingBottom: "calc(88px + env(safe-area-inset-bottom))" }}>
+      <button onClick={requestClose} className="flex items-center gap-1.5 mb-4 text-sm font-medium" style={{ color: COLORS.inkSoft }}>
+        <ArrowLeft size={15} /> Torna alle sequenze
+      </button>
+      <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 600, color: COLORS.heading }} className="mb-4">
+        {sequence ? sequence.name || "Sequenza" : "Nuova sequenza"}
+      </div>
+
       <div className="grid sm:grid-cols-2 gap-3 mb-4">
         <Field label="Nome sequenza">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Es. Sequenza base, Post-infortunio ginocchio" style={inputStyle} />
         </Field>
         <Field label="Tipo di sequenza">
-          <select value={classTypeId} onChange={(e) => setClassTypeId(e.target.value)} style={inputStyle}>
+          <select value={classTypeId} disabled={saving} onChange={(e) => setClassTypeId(e.target.value)} style={inputStyle}>
             {classTypes.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -1375,18 +1475,6 @@ export function SequenceEditor({
 
             {isTablet && (
               <>
-                {!paletteOpen && (
-                  <button
-                    type="button"
-                    onClick={() => setPaletteOpen(true)}
-                    className="fixed z-40 flex items-center gap-2 px-4 rounded-full font-semibold"
-                    style={{ right: 16, bottom: "calc(16px + env(safe-area-inset-bottom))", minHeight: 48, fontSize: 14, background: COLORS.primary, color: "#fff", boxShadow: "0 6px 18px rgba(0,0,0,0.2)" }}
-                    aria-expanded={false}
-                    aria-controls="sequence-palette-drawer"
-                  >
-                    <Sparkles size={16} /> Catalogo
-                  </button>
-                )}
                 {paletteOpen && <div className="fixed inset-0 z-40" style={{ background: "rgba(0,0,0,0.18)" }} onClick={() => setPaletteOpen(false)} aria-hidden="true" />}
                 <div
                   id="sequence-palette-drawer"
@@ -1451,13 +1539,16 @@ export function SequenceEditor({
           // Dalla sezione Pranayama il picker si apre già sulle tecniche di
           // respirazione, invece che sulle asana.
           initialMacro={sections.find((s) => s.uid === pickerTarget.sectionUid)?.kind === "pranayama" ? "pranayama" : "asana"}
+          destinations={pickerTarget.chooseSection ? sections.filter((s) => s.enabled).map((s) => ({ uid: s.uid, label: s.label })) : undefined}
+          destinationUid={pickerTarget.sectionUid}
+          onDestinationChange={(sectionUid) => setPickerTarget({ sectionUid, blockUid: null, chooseSection: true })}
           onPoseCatalogUpdated={onPoseCatalogUpdated}
           onClose={() => setPickerTarget(null)}
           onPick={(pose) => {
             if (pickerTarget.itemUid) {
               replaceItemPose(pickerTarget.sectionUid, pickerTarget.blockUid, pickerTarget.itemUid, pose);
             } else {
-              addPoseItem(pickerTarget.sectionUid, pickerTarget.blockUid, pose);
+              revealItem(addPoseItem(pickerTarget.sectionUid, pickerTarget.blockUid, pose), pickerTarget.sectionUid);
             }
             setPickerTarget(null);
           }}
@@ -1502,12 +1593,6 @@ export function SequenceEditor({
         />
       )}
 
-      {error && (
-        <div className="mb-3 flex items-center gap-1.5" style={{ fontSize: 12, color: COLORS.danger }}>
-          <AlertCircle size={13} /> {error}
-        </div>
-      )}
-
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3">
           {sequence && (
@@ -1521,28 +1606,134 @@ export function SequenceEditor({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleUndo}
-            disabled={undoStack.length === 0}
-            title="Annulla ultima modifica"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium disabled:opacity-40"
-            style={{ border: `1px solid ${COLORS.border}` }}
-          >
-            <Undo2 size={14} /> Annulla
-          </button>
           <button onClick={() => setShowSheet(true)} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
             Genera scheda
           </button>
-          {onClose && (
-            <button onClick={onClose} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
-              Chiudi
-            </button>
-          )}
-          <button onClick={handleSave} disabled={saving} className="px-3 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: COLORS.primary }}>
-            {saving ? "Salvataggio…" : "Salva sequenza"}
+          <button onClick={requestClose} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
+            Chiudi
           </button>
         </div>
       </div>
+
+      {/* Barra sempre visibile: annulla, aggiungi posizione, salva. Durante un
+          trascinamento si fa da parte per non coprire il punto di rilascio. */}
+      <div
+        className="fixed left-0 right-0 flex flex-col items-center gap-2 px-3"
+        style={{ bottom: "calc(12px + env(safe-area-inset-bottom))", zIndex: 30, pointerEvents: "none", opacity: activeDrag ? 0 : 1, transition: "opacity 150ms" }}
+      >
+        {error && (
+          <div
+            role="alert"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg"
+            style={{ fontSize: 12.5, color: COLORS.danger, background: COLORS.card, border: `1px solid ${COLORS.danger}`, pointerEvents: "auto" }}
+          >
+            <AlertCircle size={14} style={{ flexShrink: 0 }} /> {error}
+          </div>
+        )}
+        <div
+          role="toolbar"
+          aria-label="Azioni sequenza"
+          className="flex items-center gap-1.5 p-1.5 rounded-full"
+          style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, boxShadow: "0 6px 22px rgba(0,0,0,0.2)", pointerEvents: activeDrag ? "none" : "auto" }}
+        >
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={undoStack.length === 0}
+            title="Annulla ultima modifica"
+            aria-label="Annulla ultima modifica"
+            className="flex items-center justify-center rounded-full disabled:opacity-40"
+            style={{ width: 44, height: 44, color: COLORS.ink }}
+          >
+            <Undo2 size={18} />
+          </button>
+          {isTablet && (
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="flex items-center gap-1.5 px-4 rounded-full text-sm font-semibold"
+              style={{ height: 44, color: COLORS.primaryDark }}
+              aria-expanded={paletteOpen}
+              aria-controls="sequence-palette-drawer"
+            >
+              <Sparkles size={16} /> Catalogo
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openQuickAdd}
+            disabled={loadingTemplate}
+            aria-label="Aggiungi posizione"
+            className="flex items-center gap-1.5 px-4 rounded-full text-sm font-semibold disabled:opacity-40"
+            style={{ height: 44, background: withAlpha(COLORS.primary, 12), color: COLORS.primaryDark }}
+          >
+            <Plus size={17} /> Posizione
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSave()}
+            disabled={saving || loadingTemplate || (!!sequence && !dirty)}
+            className="flex items-center justify-center gap-1.5 px-4 rounded-full text-sm font-semibold"
+            style={{
+              height: 44,
+              minWidth: 104,
+              background: sequence && !dirty && !saving ? "transparent" : COLORS.primary,
+              color: sequence && !dirty && !saving ? COLORS.inkSoft : "#fff",
+              opacity: saving || loadingTemplate ? 0.6 : 1,
+            }}
+          >
+            <span aria-live="polite" className="flex items-center gap-1.5">
+              {saving ? (
+                "Salvo…"
+              ) : sequence && !dirty ? (
+                <>
+                  <Check size={16} /> Salvato
+                </>
+              ) : (
+                <>
+                  <Save size={16} /> Salva
+                </>
+              )}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {pendingLeave && (
+        <Modal onClose={() => setPendingLeave(null)} width={380}>
+          <div className="p-5">
+            <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }} className="mb-1.5">
+              Hai modifiche non salvate
+            </div>
+            <div style={{ fontSize: 13, color: COLORS.inkSoft }} className="mb-4">
+              Se esci adesso senza salvare, le perdi.
+            </div>
+            {error && (
+              <div className="mb-3" style={{ fontSize: 12.5, color: COLORS.danger }}>
+                {error}
+              </div>
+            )}
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={async () => {
+                  if (await handleSave()) pendingLeave.proceed();
+                }}
+                disabled={saving || loadingTemplate}
+                className="px-3 py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
+                style={{ background: COLORS.primary }}
+              >
+                {saving ? "Salvo…" : "Salva ed esci"}
+              </button>
+              <button onClick={() => setPendingLeave(null)} className="px-3 py-2.5 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
+                Continua a modificare
+              </button>
+              <button onClick={() => pendingLeave.proceed()} disabled={saving} className="px-3 py-2 text-sm font-medium disabled:opacity-60" style={{ color: COLORS.danger }}>
+                Esci senza salvare
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {showSheet && (
         <Modal onClose={() => setShowSheet(false)} width={520}>
@@ -1840,6 +2031,7 @@ function SectionEditor({
   return (
     <div
       ref={setNodeRef}
+      data-seq-uid={section.uid}
       style={{
         position: "relative",
         border: `1px solid ${COLORS.border}`,
@@ -1951,11 +2143,14 @@ function SectionEditor({
               }}
               className="mb-2"
             >
-              {rowDropIndex !== null ? "Rilascia per aggiungere qui" : "Trascina qui una posizione dal catalogo a destra"}
+              {rowDropIndex !== null ? "Rilascia per aggiungere qui" : "Trascina qui una posizione dal catalogo o usa il pulsante qui sotto"}
             </div>
           )}
 
           <div className="flex items-center gap-3 flex-wrap">
+            <button onClick={() => onOpenPicker(null)} className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white" style={{ background: COLORS.primary }}>
+              <Plus size={13} /> Aggiungi posizione
+            </button>
             {addingCustom ? (
               <div className="flex items-center gap-1.5 flex-1" style={{ minWidth: 160 }}>
                 <input
@@ -2048,6 +2243,7 @@ function ItemRow({
   return (
     <div
       ref={setNodeRef}
+      data-seq-uid={item.uid}
       className="p-2 rounded-xl"
       style={{
         background: item.needsReview ? withAlpha(COLORS.gold, 8) : COLORS.bg,
@@ -2460,6 +2656,7 @@ function MobileSectionCard({
   return (
     <div
       ref={setNodeRef}
+      data-seq-uid={section.uid}
       style={{
         position: "relative",
         border: `1px solid ${COLORS.border}`,
@@ -2708,6 +2905,9 @@ function PosePickerSheet({
   poseCategories,
   mode = "add",
   initialMacro,
+  destinations,
+  destinationUid,
+  onDestinationChange,
   onPoseCatalogUpdated,
   onPick,
   onClose,
@@ -2717,6 +2917,10 @@ function PosePickerSheet({
   poseCategories: PoseCategory[];
   mode?: "add" | "replace";
   initialMacro?: PoseMacro;
+  // Sezioni tra cui scegliere dove aggiungere (solo dal pulsante flottante).
+  destinations?: { uid: string; label: string }[];
+  destinationUid?: string;
+  onDestinationChange?: (sectionUid: string) => void;
   onPoseCatalogUpdated: (pose: PoseCatalogItem) => void;
   onPick: (pose: PoseCatalogItem) => void;
   onClose: () => void;
@@ -2738,6 +2942,19 @@ function PosePickerSheet({
               <X size={18} />
             </button>
           </div>
+
+          {destinations && (
+            <label className="flex items-center gap-2 mb-2.5" style={{ fontSize: 12.5, color: COLORS.inkSoft }}>
+              <span className="flex-shrink-0">Aggiungi in</span>
+              <select value={destinationUid} onChange={(e) => onDestinationChange?.(e.target.value)} style={{ ...inputStyle, fontWeight: 600 }}>
+                {destinations.map((d) => (
+                  <option key={d.uid} value={d.uid}>
+                    {d.label || "Sezione senza nome"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <MacroCategoryPicker macro={macro} setMacro={setMacro} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} query={query} setQuery={setQuery} categoriesForMacro={categoriesForMacro} />
 

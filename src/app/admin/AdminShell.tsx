@@ -21,6 +21,7 @@ import { ScheduleChangeNotifyModal } from "./ScheduleChangeNotifyModal";
 import { diffEventSchedule, type EventChange } from "@/lib/eventChange";
 import { notifyClassFull } from "@/lib/notifications";
 import { ADMIN_ROUTE_BY_KEY } from "./routes";
+import { requestLeave } from "./leaveGuard";
 import type {
   AdminData,
   Announcement,
@@ -708,7 +709,7 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
                 </Link>
               </div>
               <div className="hidden md:block">
-                <MoreMenu items={moreMenuItems} activeKey={currentMoreKey ?? ""} onSelect={(key) => router.push(ADMIN_ROUTE_BY_KEY[key])} />
+                <MoreMenu items={moreMenuItems} activeKey={currentMoreKey ?? ""} onSelect={(key) => requestLeave(() => router.push(ADMIN_ROUTE_BY_KEY[key]))} />
               </div>
               {!isHome && (
                 <Link

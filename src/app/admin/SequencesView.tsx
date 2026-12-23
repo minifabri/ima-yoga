@@ -41,7 +41,9 @@ export function SequencesView({ supabase, clients, classTypes }: { supabase: Sup
 
   function handleSaved(s: Sequence) {
     setSequences((cur) => (cur.some((x) => x.id === s.id) ? cur.map((x) => (x.id === s.id ? s : x)) : [s, ...cur]));
-    setEditing(null);
+    // Si resta nell'editor: una sequenza nuova, dopo il primo salvataggio,
+    // diventa una sequenza esistente (i salvataggi seguenti la aggiornano).
+    setEditing((cur) => (cur === "new" || (cur && cur.id === s.id) ? s : cur));
   }
   function handleDeleted(id: string) {
     setSequences((cur) => cur.filter((s) => s.id !== id));
@@ -84,26 +86,18 @@ export function SequencesView({ supabase, clients, classTypes }: { supabase: Sup
 
   if (editing) {
     return (
-      <div>
-        <button onClick={() => setEditing(null)} className="flex items-center gap-1.5 mb-4 text-sm font-medium" style={{ color: COLORS.inkSoft }}>
-          <ArrowLeft size={15} /> Torna alle sequenze
-        </button>
-        <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 600, color: COLORS.heading }} className="mb-4">
-          {editing === "new" ? "Nuova sequenza" : editing.name || "Sequenza"}
-        </div>
-        <SequenceEditor
-          supabase={supabase}
-          sequence={editing === "new" ? null : editing}
-          classTypes={classTypes}
-          clients={clients}
-          poseCatalog={poseCatalog}
-          poseCategories={poseCategories}
-          onPoseCatalogUpdated={(saved) => setPoseCatalog((cur) => (cur.some((p) => p.id === saved.id) ? cur.map((p) => (p.id === saved.id ? saved : p)) : [...cur, saved]))}
-          onSaved={handleSaved}
-          onDeleted={handleDeleted}
-          onClose={() => setEditing(null)}
-        />
-      </div>
+      <SequenceEditor
+        supabase={supabase}
+        sequence={editing === "new" ? null : editing}
+        classTypes={classTypes}
+        clients={clients}
+        poseCatalog={poseCatalog}
+        poseCategories={poseCategories}
+        onPoseCatalogUpdated={(saved) => setPoseCatalog((cur) => (cur.some((p) => p.id === saved.id) ? cur.map((p) => (p.id === saved.id ? saved : p)) : [...cur, saved]))}
+        onSaved={handleSaved}
+        onDeleted={handleDeleted}
+        onClose={() => setEditing(null)}
+      />
     );
   }
 
