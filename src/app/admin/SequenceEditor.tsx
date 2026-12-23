@@ -459,9 +459,9 @@ export function SequenceEditor({
   const [flashUid, setFlashUid] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
   // Tablet in verticale (es. iPad 11" a 820 px) o finestra in Split View:
-  // editor completo a tutta larghezza, catalogo in un pannello a scomparsa.
+  // editor completo a tutta larghezza, senza catalogo affiancato (le posizioni
+  // si aggiungono dal selettore).
   const [isTablet, setIsTablet] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [pickerTarget, setPickerTarget] = useState<{ sectionUid: string; blockUid: string | null; itemUid?: string; chooseSection?: boolean } | null>(null);
   const [editingPose, setEditingPose] = useState<PoseCatalogItem | null>(null);
   // Posa aperta nel dettaglio di sola lettura dall'anteprima scheda.
@@ -507,7 +507,7 @@ export function SequenceEditor({
     // drag dalla palette — il riordino (drag-and-drop + frecce) resta
     // disponibile su entrambi i layout.
     // Fra 768 e 1023 px (tablet in verticale, Split View) si usa l'editor
-    // completo con il catalogo in un pannello a scomparsa.
+    // completo ma senza catalogo affiancato.
     const mq = window.matchMedia("(max-width: 767px)");
     const mqTablet = window.matchMedia("(min-width: 768px) and (max-width: 1023px)");
     const update = () => {
@@ -646,9 +646,6 @@ export function SequenceEditor({
     const activeUid = String(e.active.id);
     setDropTarget(null);
     if (data?.type === "palette") {
-      // Sul tablet il pannello del catalogo copre parte della sequenza: lo
-      // si chiude (resta montato) per liberare tutta l'area di rilascio.
-      setPaletteOpen(false);
       const parent = parentOfPose(poseById, data.pose);
       setActiveDrag({ kind: "pose", label: poseDisplayName(data.pose, parent), image: poseDisplayImage(data.pose, parent) });
     } else if (data?.type === "item") {
@@ -1472,39 +1469,6 @@ export function SequenceEditor({
                 {!isTablet && <PosePalette supabase={supabase} poseCatalog={poseCatalog} poseCategories={poseCategories} onPoseCatalogUpdated={onPoseCatalogUpdated} />}
               </div>
             )}
-
-            {isTablet && (
-              <>
-                {paletteOpen && <div className="fixed inset-0 z-40" style={{ background: "rgba(0,0,0,0.18)" }} onClick={() => setPaletteOpen(false)} aria-hidden="true" />}
-                <div
-                  id="sequence-palette-drawer"
-                  role="dialog"
-                  aria-label="Catalogo posizioni"
-                  aria-hidden={!paletteOpen}
-                  className="fixed z-50 top-0 bottom-0 right-0 flex flex-col"
-                  style={{
-                    width: "min(380px, 85vw)",
-                    padding: "12px 12px calc(12px + env(safe-area-inset-bottom))",
-                    background: COLORS.bg,
-                    borderLeft: `1px solid ${COLORS.border}`,
-                    boxShadow: paletteOpen ? "-8px 0 24px rgba(0,0,0,0.18)" : "none",
-                    transform: paletteOpen ? "translateX(0)" : "translateX(105%)",
-                    transition: "transform 200ms ease",
-                    visibility: paletteOpen || activeDrag ? "visible" : "hidden",
-                  }}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span style={{ fontSize: 12, color: COLORS.inkSoft }}>Tieni premuta una posizione e trascinala nella sequenza</span>
-                    <button type="button" onClick={() => setPaletteOpen(false)} aria-label="Chiudi catalogo" className="flex items-center justify-center rounded-full" style={{ width: 44, height: 44, color: COLORS.inkSoft }}>
-                      <X size={18} />
-                    </button>
-                  </div>
-                  <div className="flex-1 min-h-0 flex flex-col">
-                    <PosePalette supabase={supabase} poseCatalog={poseCatalog} poseCategories={poseCategories} onPoseCatalogUpdated={onPoseCatalogUpdated} inDrawer />
-                  </div>
-                </div>
-              </>
-            )}
           </DragUiContext.Provider>
 
           <DragOverlay dropAnimation={null}>
@@ -1647,24 +1611,22 @@ export function SequenceEditor({
           >
             <Undo2 size={18} />
           </button>
-          {isTablet && (
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-1.5 px-4 rounded-full text-sm font-semibold"
-              style={{ height: 44, color: COLORS.primaryDark }}
-              aria-expanded={paletteOpen}
-              aria-controls="sequence-palette-drawer"
-            >
-              <Sparkles size={16} /> Catalogo
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setShowSheet(true)}
+            title="Anteprima della sequenza"
+            aria-label="Anteprima"
+            className="flex items-center justify-center gap-1.5 md:px-4 rounded-full text-sm font-semibold"
+            style={{ height: 44, minWidth: 44, color: COLORS.primaryDark }}
+          >
+            <Eye size={18} /> <span className="hidden md:inline">Anteprima</span>
+          </button>
           <button
             type="button"
             onClick={openQuickAdd}
             disabled={loadingTemplate}
             aria-label="Aggiungi posizione"
-            className="flex items-center gap-1.5 px-4 rounded-full text-sm font-semibold disabled:opacity-40"
+            className="flex items-center gap-1.5 px-3 md:px-4 rounded-full text-sm font-semibold disabled:opacity-40"
             style={{ height: 44, background: withAlpha(COLORS.primary, 12), color: COLORS.primaryDark }}
           >
             <Plus size={17} /> Posizione
@@ -1673,10 +1635,10 @@ export function SequenceEditor({
             type="button"
             onClick={() => handleSave()}
             disabled={saving || loadingTemplate || (!!sequence && !dirty)}
-            className="flex items-center justify-center gap-1.5 px-4 rounded-full text-sm font-semibold"
+            className="flex items-center justify-center gap-1.5 px-3 md:px-4 rounded-full text-sm font-semibold"
             style={{
               height: 44,
-              minWidth: 104,
+              minWidth: 98,
               background: sequence && !dirty && !saving ? "transparent" : COLORS.primary,
               color: sequence && !dirty && !saving ? COLORS.inkSoft : "#fff",
               opacity: saving || loadingTemplate ? 0.6 : 1,
@@ -1738,7 +1700,12 @@ export function SequenceEditor({
       {showSheet && (
         <Modal onClose={() => setShowSheet(false)} width={520}>
           <div className="p-5 overflow-y-auto">
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>{sheetTitle}</div>
+            <div className="flex items-start justify-between gap-2">
+              <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>{sheetTitle}</div>
+              <button onClick={() => setShowSheet(false)} aria-label="Chiudi anteprima" className="flex items-center justify-center flex-shrink-0" style={{ width: 44, height: 44, margin: "-10px -12px -10px 0", color: COLORS.inkSoft }}>
+                <X size={18} />
+              </button>
+            </div>
             <div className="mb-4" style={{ fontSize: 12, color: COLORS.inkSoft }}>
               {new Date().toLocaleDateString("it-IT")}
             </div>
@@ -2143,7 +2110,7 @@ function SectionEditor({
               }}
               className="mb-2"
             >
-              {rowDropIndex !== null ? "Rilascia per aggiungere qui" : "Trascina qui una posizione dal catalogo o usa il pulsante qui sotto"}
+              {rowDropIndex !== null ? "Rilascia per aggiungere qui" : "Trascina qui una posizione o usa il pulsante qui sotto"}
             </div>
           )}
 
@@ -3027,13 +2994,11 @@ function PosePalette({
   poseCatalog,
   poseCategories,
   onPoseCatalogUpdated,
-  inDrawer = false,
 }: {
   supabase: SupabaseClient;
   poseCatalog: PoseCatalogItem[];
   poseCategories: PoseCategory[];
   onPoseCatalogUpdated: (pose: PoseCatalogItem) => void;
-  inDrawer?: boolean;
 }) {
   const { macro, setMacro, categoryFilter, setCategoryFilter, query, setQuery, categoriesForMacro, filtered } = usePoseFilter(poseCatalog, poseCategories);
   const [creatingPose, setCreatingPose] = useState(false);
@@ -3041,7 +3006,7 @@ function PosePalette({
   return (
     <>
       <div
-        className={inDrawer ? "p-3.5 rounded-2xl flex flex-col flex-1 min-h-0" : "p-3.5 rounded-2xl lg:sticky lg:top-3 lg:max-h-[calc(100dvh-160px)] flex flex-col"}
+        className="p-3.5 rounded-2xl lg:sticky lg:top-3 lg:max-h-[calc(100dvh-160px)] flex flex-col"
         style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, boxShadow: `0 1px 2px ${withAlpha(COLORS.ink, 4)}` }}
       >
         <div className="flex items-center gap-1.5 mb-3">
@@ -3055,7 +3020,7 @@ function PosePalette({
           <Plus size={13} /> Nuova posizione
         </button>
 
-        <div className={inDrawer ? "overflow-y-auto overflow-x-hidden flex-1" : "overflow-y-auto overflow-x-hidden max-h-[60vh] lg:max-h-none lg:flex-1"} style={{ minHeight: 0, overscrollBehavior: "contain" }}>
+        <div className="overflow-y-auto overflow-x-hidden max-h-[60vh] lg:max-h-none lg:flex-1" style={{ minHeight: 0, overscrollBehavior: "contain" }}>
           <div className="flex flex-col gap-1 pr-0.5">
             {filtered.map((p) => (
               <PaletteThumb key={p.id} pose={p} parentPose={p.parentPoseId ? poseCatalog.find((x) => x.id === p.parentPoseId) : undefined} />

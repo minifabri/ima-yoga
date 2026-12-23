@@ -17,7 +17,7 @@ Problemi trovati:
 Interventi (✅ = fatto nel blocco 1):
 - ✅ Sensori separati: mouse con soglia di distanza, touch/Pencil con breve pressione (`delay` + `tolerance`); maniglie di trascinamento dedicate con `touch-action: none`; scorrimento automatico vicino ai bordi (autoscroll di dnd-kit, attivo di default). Il catalogo ora scorre col dito: il trascinamento di una posa parte con una pressione di 180 ms.
 - ✅ Alternativa al trascinamento: già presente (pulsanti sposta su/giù e «Aggiungi dal catalogo» che apre il selettore). Aree toccabili delle maniglie allargate a ~44 px (`.touch-hit`).
-- ✅ Layout tablet: in orizzontale (≥1024 px) palette affiancata; fra 768 e 1023 px editor completo con il catalogo in un pannello a scomparsa (pulsante «Catalogo»), che si chiude da solo quando trascini una posa nella sequenza. Sotto 768 px resta il layout telefono.
+- ✅ Layout tablet: in orizzontale (≥1024 px) palette affiancata; fra 768 e 1023 px editor completo senza catalogo affiancato: le pose si aggiungono con «+ Posizione» nella barra flottante, che contiene anche Annulla, Anteprima e Salva (il pannello a scomparsa è stato tolto il 23/12/2026). Sotto 768 px resta il layout telefono.
 - ✅ Divisore della palette: già a Pointer Events, ora più largo (24 px) e gestisce `pointercancel`.
 - Da valutare: selezione multipla, duplica blocco, Annulla.
 
