@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertCircle, X, Plus, Trash2, Search, Check, ListPlus, CheckSquare, Square, Copy, Lock, LockOpen, Eye, EyeOff, Download, Gift, Share2 } from "lucide-react";
 import { downloadIcsFile } from "@/lib/ics";
 import { normalizePlaylistUrl } from "@/lib/playlist";
-import { Modal, Field, CapacityBar, CloseButton, Tabs, inputStyle, useUnsavedGuard } from "./ui";
+import { Modal, Field, FieldGroup, CapacityBar, CloseButton, Tabs, inputStyle, useUnsavedGuard } from "./ui";
 import { formatDateLong, isWeekend } from "@/lib/dates";
 import { PlaylistField } from "./PlaylistField";
 import { COLORS, withAlpha } from "./colors";
@@ -473,7 +473,7 @@ export function ClassFormModal({
         </div>
 
         <div className="grid grid-cols-2 gap-3 mb-3 items-end">
-          <Field label="Massimo iscritti">
+          <FieldGroup label="Massimo iscritti">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -499,7 +499,7 @@ export function ClassFormModal({
                 +
               </button>
             </div>
-          </Field>
+          </FieldGroup>
           <Field label={`Prezzo (default ${Number(singleClassPrice) || 0} lune)`}>
             <input
               type="number"

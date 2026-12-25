@@ -659,6 +659,19 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
+// Come Field, per contenuti con più comandi dentro (pulsanti, etichette da
+// togliere, elenchi). Non è una <label>: toccando un punto qualsiasi, la label
+// attiva il primo pulsante che contiene. Con Safari su iPad succedeva anche
+// scegliendo un allievo, che veniva aggiunto e subito tolto.
+export function FieldGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="mb-1 min-w-0">
+      <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>{label}</div>
+      {children}
+    </div>
+  );
+}
+
 // Area di testo che si allunga da sola con il contenuto, così il testo è
 // sempre visibile per intero senza scorrere né trascinare l'angolo. Una copia
 // invisibile del testo sta nella stessa cella di griglia e ne detta l'altezza:
@@ -720,7 +733,7 @@ export function ImageUploadField({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
-    <Field label={label}>
+    <FieldGroup label={label}>
       <div className="flex items-center gap-2">
         <div
           className="flex items-center justify-center rounded-lg flex-shrink-0 overflow-hidden"
@@ -754,7 +767,7 @@ export function ImageUploadField({
           }}
         />
       </div>
-    </Field>
+    </FieldGroup>
   );
 }
 
