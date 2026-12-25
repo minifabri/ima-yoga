@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertCircle, ChevronDown, ChevronRight, LayoutGrid, List, Maximize2, Pencil, Plus, Search, Tag, Trash2, Upload } from "lucide-react";
 import { COLORS, withAlpha } from "./colors";
-import { AutoGrowTextarea, Field, IconButton, Modal, inputStyle, useConfirm } from "./ui";
+import { AutoGrowTextarea, Field, FieldGroup, IconButton, Modal, inputStyle, useConfirm } from "./ui";
 import { fetchPoseCatalog, savePose, deletePose, deletePoseThumbnail, fetchPoseCategories, savePoseCategory, deletePoseCategory } from "./data";
 import { PoseBulkImportModal } from "./PoseBulkImport";
 import { PoseImageUploader, type PoseImageUploaderHandle } from "./PoseImageUploader";
@@ -224,13 +224,13 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
               style={inputStyle}
             />
           </Field>
-          <Field label={isVariant ? "Drishti (sovrascrive quella ereditata)" : "Drishti"}>
+          <FieldGroup label={isVariant ? "Drishti (sovrascrive quella ereditata)" : "Drishti"}>
             <DrishtiPicker
               value={draft.drishti}
               inherited={isVariant ? (parentPose?.drishti ?? null) : null}
               onChange={(v) => setDraft((d) => ({ ...d, drishti: v }))}
             />
-          </Field>
+          </FieldGroup>
         </div>
         <div className="mb-3">
           <Field label="Categoria">

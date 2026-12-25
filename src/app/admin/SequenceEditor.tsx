@@ -50,7 +50,7 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { COLORS, withAlpha } from "./colors";
-import { AutoGrowTextarea, Field, Modal, Switch, inputStyle, useConfirm } from "./ui";
+import { AutoGrowTextarea, Field, FieldGroup, Modal, Switch, inputStyle, useConfirm } from "./ui";
 import { swapSides } from "./utils";
 import { saveSequence, deleteSequence, fetchSequenceTemplate } from "./data";
 import { notifySequenceAssigned } from "./actions";
@@ -628,8 +628,8 @@ export function SequenceEditor({
     setExcludedNotifyIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   }
   const clientSuggestions = clientQuery.trim()
-    ? clients.filter((c) => c.name.toLowerCase().includes(clientQuery.trim().toLowerCase()) && !clientIds.includes(c.id)).slice(0, 8)
-    : clients.filter((c) => !clientIds.includes(c.id)).slice(0, 8);
+    ? clients.filter((c) => c.name.toLowerCase().includes(clientQuery.trim().toLowerCase()) && !clientIds.includes(c.id))
+    : clients.filter((c) => !clientIds.includes(c.id));
 
   function toggleClient(id: string) {
     setClientIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -1207,7 +1207,7 @@ export function SequenceEditor({
       </div>
 
       <div className="grid sm:grid-cols-2 gap-3 mb-4">
-        <Field label="Allievi collegati">
+        <FieldGroup label="Allievi collegati">
           <div ref={clientPickerRef} className="relative">
             <div
               className="flex items-center gap-1.5 flex-wrap"
@@ -1218,7 +1218,7 @@ export function SequenceEditor({
                 <span
                   key={c.id}
                   className="inline-flex items-center gap-1 rounded-full"
-                  style={{ background: withAlpha(COLORS.primary, 12), color: COLORS.primaryDark, fontSize: 12, padding: "2px 6px 2px 9px" }}
+                  style={{ background: withAlpha(COLORS.primary, 12), color: COLORS.primaryDark, fontSize: 14, padding: "0 0 0 12px" }}
                 >
                   {c.name}
                   <button
@@ -1227,9 +1227,11 @@ export function SequenceEditor({
                       e.stopPropagation();
                       removeClient(c.id);
                     }}
-                    style={{ color: COLORS.primaryDark }}
+                    aria-label={`Togli ${c.name}`}
+                    className="flex items-center justify-center"
+                    style={{ width: 36, height: 36, color: COLORS.primaryDark }}
                   >
-                    <X size={11} />
+                    <X size={14} />
                   </button>
                 </span>
               ))}
@@ -1240,14 +1242,15 @@ export function SequenceEditor({
                   setClientPickerOpen(true);
                 }}
                 onFocus={() => setClientPickerOpen(true)}
+                aria-label="Cerca allievi da collegare"
                 placeholder={selectedClients.length === 0 ? "Cerca uno o più allievi…" : "Aggiungi un altro allievo…"}
-                style={{ border: "none", outline: "none", fontSize: 13, flex: 1, minWidth: 90, background: "transparent" }}
+                style={{ border: "none", outline: "none", fontSize: 13, flex: 1, minWidth: 90, minHeight: 36, background: "transparent" }}
               />
             </div>
             {clientPickerOpen && clientSuggestions.length > 0 && (
               <div
                 className="absolute left-0 right-0 mt-1 overflow-y-auto"
-                style={{ maxHeight: 220, background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 10, boxShadow: "0 8px 24px rgba(74,58,115,0.14)", zIndex: 10 }}
+                style={{ maxHeight: 264, background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 10, boxShadow: "0 8px 24px rgba(74,58,115,0.14)", zIndex: 10 }}
               >
                 {clientSuggestions.map((c) => (
                   <button
@@ -1257,8 +1260,8 @@ export function SequenceEditor({
                       toggleClient(c.id);
                       setClientQuery("");
                     }}
-                    className="w-full text-left px-3 py-2"
-                    style={{ fontSize: 13 }}
+                    className="w-full text-left px-3"
+                    style={{ minHeight: 44, fontSize: 15 }}
                   >
                     {c.name}
                   </button>
@@ -1266,7 +1269,7 @@ export function SequenceEditor({
               </div>
             )}
           </div>
-        </Field>
+        </FieldGroup>
         {clientIds.length === 0 && (
           <Field label="Nome allievo (facoltativo)">
             <input value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="nome allievo, o lascia vuoto per una bozza" style={inputStyle} />

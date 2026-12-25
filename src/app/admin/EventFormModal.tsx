@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Trash2, Eye, EyeOff, ExternalLink, Lock, LockOpen, Ban, Undo2, Globe, UserRound } from "lucide-react";
-import { Modal, Field, Switch, inputStyle, ImageUploadField, CloseButton, useUnsavedGuard } from "./ui";
+import { Modal, Field, FieldGroup, Switch, inputStyle, ImageUploadField, CloseButton, useUnsavedGuard } from "./ui";
 import { COLORS, withAlpha } from "./colors";
 import { slugify } from "./utils";
 import { RichTextEditor } from "./RichTextEditor";
@@ -277,9 +277,9 @@ export function EventFormModal({
           </button>
         </div>
 
-        <Field label="Descrizione">
+        <FieldGroup label="Descrizione">
           <RichTextEditor value={descriptionHtml} onChange={setDescriptionHtml} />
-        </Field>
+        </FieldGroup>
 
       </div>
 
