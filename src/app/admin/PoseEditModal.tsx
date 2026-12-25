@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { COLORS } from "./colors";
-import { Field, Modal, inputStyle } from "./ui";
+import { AutoGrowTextarea, Field, Modal, inputStyle } from "./ui";
 import { savePose, deletePoseThumbnail } from "./data";
 import { PoseImageUploader, type PoseImageUploaderHandle } from "./PoseImageUploader";
 import { PoseDetailModal } from "./PoseDetailModal";
@@ -255,7 +255,7 @@ export function PoseEditModal({
         )}
         <div className="mb-3">
           <Field label="Descrizione (facoltativa)">
-            <textarea value={draft.description} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} rows={4} style={{ ...inputStyle, resize: "vertical" }} />
+            <AutoGrowTextarea value={draft.description} onChange={(description) => setDraft((d) => ({ ...d, description }))} minRows={4} />
           </Field>
         </div>
 

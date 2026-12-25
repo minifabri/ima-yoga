@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertCircle, ChevronDown, ChevronRight, LayoutGrid, List, Maximize2, Pencil, Plus, Search, Tag, Trash2, Upload } from "lucide-react";
 import { COLORS, withAlpha } from "./colors";
-import { Field, IconButton, Modal, inputStyle } from "./ui";
+import { AutoGrowTextarea, Field, IconButton, Modal, inputStyle } from "./ui";
 import { fetchPoseCatalog, savePose, deletePose, deletePoseThumbnail, fetchPoseCategories, savePoseCategory, deletePoseCategory } from "./data";
 import { PoseBulkImportModal } from "./PoseBulkImport";
 import { PoseImageUploader, type PoseImageUploaderHandle } from "./PoseImageUploader";
@@ -318,7 +318,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
         )}
         <div className="mb-3">
           <Field label="Descrizione (facoltativa)">
-            <textarea value={draft.description} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} rows={4} style={{ ...inputStyle, resize: "vertical" }} />
+            <AutoGrowTextarea value={draft.description} onChange={(description) => setDraft((d) => ({ ...d, description }))} minRows={4} />
           </Field>
         </div>
         <div className="flex items-center gap-2">
