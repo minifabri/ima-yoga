@@ -105,7 +105,7 @@ export function ScheduleChangeNotifyModal({
           onClick={handleConfirm}
           disabled={sending}
           className="px-4 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-          style={{ background: COLORS.primary, minHeight: 44 }}
+          style={{ background: COLORS.primaryFill, minHeight: 44 }}
         >
           {sending ? "Invio…" : "Sì, avvisa"}
         </button>

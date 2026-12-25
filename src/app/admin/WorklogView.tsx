@@ -141,7 +141,7 @@ export function WorklogView({ supabase }: { supabase: SupabaseClient }) {
               key={opt.key}
               onClick={() => setFilter(opt.key)}
               className="px-3 py-1.5 text-sm font-medium"
-              style={{ background: filter === opt.key ? COLORS.primary : "transparent", color: filter === opt.key ? "#fff" : COLORS.ink }}
+              style={{ background: filter === opt.key ? COLORS.primaryFill : "transparent", color: filter === opt.key ? "#fff" : COLORS.ink }}
             >
               {opt.label}
             </button>
@@ -155,7 +155,7 @@ export function WorklogView({ supabase }: { supabase: SupabaseClient }) {
             key={opt.key}
             onClick={() => setActionFilter(opt.key)}
             className="px-3 py-1.5 text-sm font-medium whitespace-nowrap"
-            style={{ background: actionFilter === opt.key ? COLORS.primary : "transparent", color: actionFilter === opt.key ? "#fff" : COLORS.ink }}
+            style={{ background: actionFilter === opt.key ? COLORS.primaryFill : "transparent", color: actionFilter === opt.key ? "#fff" : COLORS.ink }}
           >
             {opt.label}
           </button>

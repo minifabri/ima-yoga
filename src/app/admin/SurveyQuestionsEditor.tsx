@@ -143,7 +143,7 @@ export function SurveyQuestionsEditor({
                 onClick={() => updateQuestion(q.tempId, { questionType: "choice" })}
                 className="px-2.5 py-1 rounded-full text-xs font-semibold"
                 style={{
-                  background: q.questionType === "choice" ? COLORS.primary : "transparent",
+                  background: q.questionType === "choice" ? COLORS.primaryFill : "transparent",
                   color: q.questionType === "choice" ? "#fff" : COLORS.inkSoft,
                   border: `1px solid ${q.questionType === "choice" ? COLORS.primary : COLORS.border}`,
                 }}
@@ -155,7 +155,7 @@ export function SurveyQuestionsEditor({
                 onClick={() => updateQuestion(q.tempId, { questionType: "text" })}
                 className="px-2.5 py-1 rounded-full text-xs font-semibold"
                 style={{
-                  background: q.questionType === "text" ? COLORS.primary : "transparent",
+                  background: q.questionType === "text" ? COLORS.primaryFill : "transparent",
                   color: q.questionType === "text" ? "#fff" : COLORS.inkSoft,
                   border: `1px solid ${q.questionType === "text" ? COLORS.primary : COLORS.border}`,
                 }}

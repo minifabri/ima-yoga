@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
-import { COLORS } from "@/app/admin/colors";
+import { COLORS, withAlpha } from "@/app/admin/colors";
+import { CloseButton, Modal } from "@/app/admin/ui";
 import { updateMyConsents } from "./actions";
 
 export type Consents = { marketingEmails: boolean; healthConsent: boolean };
@@ -28,18 +28,12 @@ export function PrivacySettingsModal({ initial, onClose }: { initial: Consents; 
   }
 
   return (
-    <div
-      className="fixed inset-0 flex items-center justify-center p-4"
-      style={{ background: "rgba(74,58,115,0.35)", zIndex: 50 }}
-      onMouseDown={(e) => e.target === e.currentTarget && !pending && onClose()}
-    >
-      <div className="w-full p-5" style={{ maxWidth: 420, background: COLORS.card, borderRadius: 18, boxShadow: "0 16px 44px rgba(74,58,115,0.16)" }}>
+    <Modal onClose={() => !pending && onClose()} width={420} label="Privacy e consensi">
+      <div className="p-5 overflow-y-auto">
         <div className="flex items-center justify-between mb-3">
           <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>Privacy e consensi</div>
           {!pending && (
-            <button onClick={onClose}>
-              <X size={18} />
-            </button>
+            <CloseButton onClick={() => !pending && onClose()} />
           )}
         </div>
 
@@ -69,7 +63,7 @@ export function PrivacySettingsModal({ initial, onClose }: { initial: Consents; 
           </label>
 
           {error && (
-            <div className="text-sm rounded-lg px-3 py-2" style={{ background: "#F6E7E2", color: COLORS.danger }}>
+            <div className="text-sm rounded-lg px-3 py-2" style={{ background: withAlpha(COLORS.danger, 14), color: COLORS.danger }}>
               {error}
             </div>
           )}
@@ -78,18 +72,18 @@ export function PrivacySettingsModal({ initial, onClose }: { initial: Consents; 
             onClick={save}
             disabled={pending}
             className="py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-            style={{ background: COLORS.primary }}
+            style={{ background: COLORS.primaryFill }}
           >
             {pending ? "Salvataggio…" : "Salva"}
           </button>
 
-          <div className="text-center" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+          <div className="text-center" style={{ fontSize: 12, color: COLORS.inkSoft }}>
             <Link href="/privacy" style={{ textDecoration: "underline" }}>Informativa Privacy</Link>
             {" · "}
             <Link href="/termini" style={{ textDecoration: "underline" }}>Termini del servizio</Link>
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -1,17 +1,127 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Plus, Clock, Trash2, Ban, CheckCircle2, KeyRound, Copy, Mail, Send, RefreshCw, GitMerge } from "lucide-react";
-import { Badge, Modal, inputStyle } from "./ui";
+import { ChevronDown, Search, Plus, Trash2, Ban, CheckCircle2, KeyRound, Copy, Mail, Send, RefreshCw, GitMerge } from "lucide-react";
+import { Badge, Field, Modal, inputStyle } from "./ui";
+import { formatLune, isPastClass, owedAmount } from "./utils";
+import { formatDateShort } from "@/lib/dates";
 import { COLORS, withAlpha } from "./colors";
 import { classTitle } from "@/lib/classTitle";
-import type { ClassItem, ClassType, ClientItem } from "./types";
+import type { ClassItem, ClassType, ClientItem, LedgerEntry, PackageWithUsage } from "./types";
 
 type AuthStatus = { email: string; emailConfirmed: boolean };
+
+// Tutto quello che serve sapere di un cliente in un colpo d'occhio: quanto deve,
+// il pacchetto, le prossime classi, i contatti e le note.
+function ClientSummary({
+  client,
+  bookings,
+  packages,
+  ledger,
+  typeById,
+  onUpsert,
+}: {
+  client: ClientItem;
+  bookings: ClassItem[];
+  packages: PackageWithUsage[];
+  ledger: LedgerEntry[];
+  typeById: Record<string, ClassType>;
+  onUpsert: (client: ClientItem) => void;
+}) {
+  const [phone, setPhone] = useState(client.phone);
+  const [notes, setNotes] = useState(client.notes);
+  const [showPast, setShowPast] = useState(false);
+  const upcoming = bookings.filter((b) => !isPastClass(b.date, b.time));
+  const past = bookings.filter((b) => isPastClass(b.date, b.time)).reverse();
+  const classesOwed = past.reduce((sum, b) => sum + (b.payments[client.id] ? owedAmount(b.payments[client.id]) : 0), 0);
+  const packagesOwed = packages.reduce((sum, p) => sum + Math.max(0, p.price - p.paidAmount), 0);
+  const ledgerOwed = ledger.reduce((sum, e) => sum + (e.kind === "debt" ? e.amount : -e.amount), 0);
+  const total = classesOwed + packagesOwed + ledgerOwed;
+  const parts = [
+    classesOwed > 0 && `${formatLune(classesOwed)} di classi svolte`,
+    packagesOwed > 0 && `${formatLune(packagesOwed)} di pacchetto`,
+    ledgerOwed !== 0 && `${formatLune(Math.abs(ledgerOwed))} ${ledgerOwed > 0 ? "di altri debiti" : "di credito"}`,
+  ].filter(Boolean);
+  const active = packages.filter((p) => p.remaining > 0 || p.reservedTotal > p.usedCount);
+
+  function saveContacts() {
+    if (phone.trim() !== client.phone || notes.trim() !== client.notes) onUpsert({ ...client, phone: phone.trim(), notes: notes.trim() });
+  }
+  const heading = { fontSize: 13, fontWeight: 700, color: COLORS.heading };
+  const row = (b: ClassItem) => {
+    const owed = b.payments[client.id] ? owedAmount(b.payments[client.id]) : 0;
+    return (
+      <div key={b.id} className="flex items-center justify-between gap-2 py-1.5" style={{ fontSize: 13.5, borderTop: `1px solid ${COLORS.border}` }}>
+        <span>
+          {formatDateShort(b.date)}
+          {b.time && `, ${b.time}`} · {classTitle(b.isIndividual, b.typeId, typeById)}
+        </span>
+        {owed > 0 && isPastClass(b.date, b.time) && <span style={{ color: COLORS.danger, fontWeight: 600, whiteSpace: "nowrap" }}>{formatLune(owed)}</span>}
+      </div>
+    );
+  };
+
+  return (
+    <div className="pt-3 flex flex-col gap-4">
+      <div className="grid sm:grid-cols-2 gap-2">
+        <div className="p-3 rounded-xl" style={{ background: COLORS.subtle }}>
+          <div style={heading}>Saldo</div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: total > 0 ? COLORS.danger : COLORS.success }}>
+            {total > 0 ? `Deve ${formatLune(total)}` : total < 0 ? `Credito di ${formatLune(-total)}` : "In regola"}
+          </div>
+          {parts.length > 0 && <div style={{ fontSize: 12.5, color: COLORS.inkSoft }}>{parts.join(", ")}</div>}
+        </div>
+        <div className="p-3 rounded-xl" style={{ background: COLORS.subtle }}>
+          <div style={heading}>Pacchetto</div>
+          {active.length === 0 ? (
+            <div style={{ fontSize: 13.5, color: COLORS.inkSoft }}>Nessun pacchetto attivo</div>
+          ) : (
+            active.map((p) => (
+              <div key={p.id}>
+                <div style={{ fontSize: 16, fontWeight: 700 }}>
+                  {p.remaining} disponibili su {p.size}
+                </div>
+                <div style={{ fontSize: 12.5, color: COLORS.inkSoft }}>
+                  {p.usedCount} {p.usedCount === 1 ? "svolta" : "svolte"}, {Math.max(0, p.reservedTotal - p.usedCount)} {p.reservedTotal - p.usedCount === 1 ? "prenotata" : "prenotate"}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div>
+        <div style={heading} className="mb-1.5">
+          Prossime classi
+        </div>
+        {upcoming.length === 0 ? <div style={{ fontSize: 13.5, color: COLORS.inkSoft }}>Nessuna classe prenotata.</div> : upcoming.map(row)}
+        {past.length > 0 && (
+          <>
+            <button type="button" onClick={() => setShowPast((v) => !v)} aria-expanded={showPast} className="flex items-center gap-1.5 text-sm font-semibold" style={{ minHeight: 40, color: COLORS.primaryDark }}>
+              <ChevronDown size={15} style={{ transform: showPast ? "rotate(180deg)" : "none" }} /> {past.length === 1 ? "1 classe già svolta" : `${past.length} classi già svolte`}
+            </button>
+            {showPast && past.map(row)}
+          </>
+        )}
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-2">
+        <Field label="Telefono">
+          <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={saveContacts} placeholder="Aggiungi un numero" style={inputStyle} />
+        </Field>
+        <Field label="Note, i clienti non le vedono">
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveContacts} rows={2} placeholder="Preferenze, promemoria" style={{ ...inputStyle, resize: "vertical" }} />
+        </Field>
+      </div>
+    </div>
+  );
+}
 
 export function ClientsView({
   clients,
   classes,
+  packages,
+  ledger,
   typeById,
   onUpsert,
   onDelete,
@@ -26,6 +136,8 @@ export function ClientsView({
 }: {
   clients: ClientItem[];
   classes: ClassItem[];
+  packages: PackageWithUsage[];
+  ledger: LedgerEntry[];
   typeById: Record<string, ClassType>;
   onUpsert: (client: ClientItem) => void;
   onDelete: (id: string) => void;
@@ -42,6 +154,7 @@ export function ClientsView({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
+  const [adding, setAdding] = useState(false);
   const [disableTarget, setDisableTarget] = useState<ClientItem | null>(null);
   const [cancelFuture, setCancelFuture] = useState(false);
   const [tempPasswords, setTempPasswords] = useState<Record<string, string>>({});
@@ -82,6 +195,7 @@ export function ClientsView({
     onUpsert({ id: crypto.randomUUID(), name, phone: newPhone.trim(), notes: "", disabled: false, hasAccount: false });
     setNewName("");
     setNewPhone("");
+    setAdding(false);
   }
 
   async function handleResetPassword(id: string) {
@@ -138,6 +252,9 @@ export function ClientsView({
 
   return (
     <div>
+      <h1 className="mb-3" style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 600, color: COLORS.heading }}>
+        Clienti
+      </h1>
       <div className="flex items-center gap-2 mb-4">
         <div className="flex items-center gap-2 flex-1" style={{ ...inputStyle, padding: "8px 12px" }}>
           <Search size={15} color={COLORS.inkSoft} />
@@ -147,20 +264,43 @@ export function ClientsView({
           onClick={onRefresh}
           disabled={refreshing}
           title="Aggiorna elenco clienti"
-          className="flex items-center justify-center p-2.5 rounded-lg disabled:opacity-60"
-          style={{ border: `1px solid ${COLORS.border}` }}
+          aria-label="Aggiorna elenco clienti"
+          className="flex items-center justify-center rounded-lg disabled:opacity-60"
+          style={{ width: 40, height: 40, border: `1px solid ${COLORS.border}` }}
         >
           <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
         </button>
       </div>
 
-      <div className="flex items-center gap-2 mb-4 p-3 rounded-xl" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
-        <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nome nuovo cliente" style={{ ...inputStyle, flex: 2 }} onKeyDown={(e) => e.key === "Enter" && addClient()} />
-        <input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="Telefono (facoltativo)" style={{ ...inputStyle, flex: 1 }} onKeyDown={(e) => e.key === "Enter" && addClient()} />
-        <button onClick={addClient} className="px-3.5 py-2 rounded-lg text-sm font-semibold text-white flex items-center gap-1 whitespace-nowrap" style={{ background: COLORS.primary }}>
-          <Plus size={14} /> Aggiungi
+      {adding ? (
+        <form
+          className="mb-4 p-3 rounded-xl grid sm:grid-cols-2 gap-2"
+          style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            addClient();
+          }}
+        >
+          <Field label="Nome">
+            <input autoFocus required value={newName} onChange={(e) => setNewName(e.target.value)} style={inputStyle} />
+          </Field>
+          <Field label="Telefono, facoltativo">
+            <input type="tel" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} style={inputStyle} />
+          </Field>
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <button type="button" onClick={() => setAdding(false)} className="px-4 rounded-lg text-sm font-medium" style={{ minHeight: 42, border: `1px solid ${COLORS.border}` }}>
+              Annulla
+            </button>
+            <button type="submit" className="px-4 rounded-lg text-sm font-semibold text-white" style={{ minHeight: 42, background: COLORS.primaryFill }}>
+              Aggiungi cliente
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" onClick={() => setAdding(true)} className="mb-4 flex items-center justify-center gap-1.5 w-full rounded-xl text-sm font-semibold" style={{ minHeight: 46, color: COLORS.primaryDark, border: `1px dashed ${COLORS.primary}` }}>
+          <Plus size={15} /> Nuovo cliente
         </button>
-      </div>
+      )}
 
       <div className="flex flex-col gap-2">
         {filtered.map((c) => {
@@ -180,15 +320,14 @@ export function ClientsView({
               </button>
               {isOpen && (
                 <div className="px-4 pb-3" style={{ borderTop: `1px solid ${COLORS.border}` }}>
-                  <div className="pt-3 flex flex-col gap-1.5">
-                    {bookings.length === 0 && <div style={{ fontSize: 12, color: COLORS.inkSoft }}>Nessuna classe prenotata.</div>}
-                    {bookings.map((b) => (
-                      <div key={b.id} className="flex items-center gap-2" style={{ fontSize: 12.5 }}>
-                        <Clock size={12} color={COLORS.inkSoft} />
-                        {b.date} {b.time && `· ${b.time}`} — {classTitle(b.isIndividual, b.typeId, typeById)}
-                      </div>
-                    ))}
-                  </div>
+                  <ClientSummary
+                    client={c}
+                    bookings={bookings}
+                    packages={packages.filter((p) => p.clientId === c.id)}
+                    ledger={ledger.filter((e) => e.clientId === c.id)}
+                    typeById={typeById}
+                    onUpsert={onUpsert}
+                  />
 
                   {c.hasAccount && (
                     <div className="mt-3 p-2.5 rounded-lg" style={{ background: COLORS.subtle }}>
@@ -218,8 +357,8 @@ export function ClientsView({
                   {tempPasswords[c.id] && (
                     <div className="mt-3 p-2.5 rounded-lg flex items-center justify-between gap-2" style={{ background: COLORS.subtle }}>
                       <div style={{ fontSize: 12 }}>
-                        Password temporanea: <strong style={{ fontFamily: "monospace" }}>{tempPasswords[c.id]}</strong>
-                        <div style={{ fontSize: 10.5, color: COLORS.inkSoft }}>Comunicala al cliente — potrà cambiarla dopo l&apos;accesso.</div>
+                        Password temporanea <strong style={{ fontFamily: "monospace" }}>{tempPasswords[c.id]}</strong>
+                        <div style={{ fontSize: 12, color: COLORS.inkSoft }}>Comunicala al cliente, potrà cambiarla dopo l&apos;accesso.</div>
                       </div>
                       <button
                         onClick={() => navigator.clipboard?.writeText(tempPasswords[c.id])}
@@ -232,13 +371,51 @@ export function ClientsView({
                   )}
 
                   <div className="mt-3 flex items-center gap-3 flex-wrap">
-                    <button onClick={() => onDelete(c.id)} className="flex items-center gap-1.5 text-xs font-medium" style={{ color: COLORS.danger }}>
+                    {!c.hasAccount && registeredClients.length > 0 && (
+                      <button onClick={() => openMerge(c)} className="flex items-center gap-1.5 text-sm font-medium min-h-10" style={{ color: COLORS.primaryDark }}>
+                        <GitMerge size={12} /> Fondi con un cliente registrato
+                      </button>
+                    )}
+                    {c.hasAccount && (
+                      <button
+                        onClick={() => handleResetPassword(c.id)}
+                        disabled={resettingId === c.id}
+                        className="flex items-center gap-1.5 text-sm font-medium min-h-10 disabled:opacity-60"
+                        style={{ color: COLORS.primaryDark }}
+                      >
+                        <KeyRound size={12} /> {resettingId === c.id ? "Reset in corso…" : "Resetta password"}
+                      </button>
+                    )}
+                    {c.hasAccount && (
+                      <button
+                        onClick={() => handleResendPasswordReset(c.id)}
+                        disabled={resendLoading[c.id] === "reset"}
+                        className="flex items-center gap-1.5 text-sm font-medium min-h-10 disabled:opacity-60"
+                        style={{ color: COLORS.primaryDark }}
+                      >
+                        <Send size={12} /> {resendLoading[c.id] === "reset" ? "Invio…" : "Rinvia reset password"}
+                      </button>
+                    )}
+                    {c.hasAccount && authStatus[c.id] && !authStatus[c.id]!.emailConfirmed && (
+                      <button
+                        onClick={() => handleResendActivation(c.id)}
+                        disabled={resendLoading[c.id] === "activation"}
+                        className="flex items-center gap-1.5 text-sm font-medium min-h-10 disabled:opacity-60"
+                        style={{ color: COLORS.primaryDark }}
+                      >
+                        <Mail size={12} /> {resendLoading[c.id] === "activation" ? "Invio…" : "Rinvia link attivazione"}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="mt-3 pt-2 flex items-center gap-4 flex-wrap" style={{ borderTop: `1px solid ${COLORS.border}` }}>
+                    <button onClick={() => onDelete(c.id)} className="flex items-center gap-1.5 text-sm font-medium min-h-10" style={{ color: COLORS.danger }}>
                       <Trash2 size={12} /> Elimina cliente
                     </button>
                     {c.disabled ? (
                       <button
                         onClick={() => onSetDisabled(c.id, false, false)}
-                        className="flex items-center gap-1.5 text-xs font-medium"
+                        className="flex items-center gap-1.5 text-sm font-medium min-h-10"
                         style={{ color: COLORS.success }}
                       >
                         <CheckCircle2 size={12} /> Riabilita cliente
@@ -249,45 +426,10 @@ export function ClientsView({
                           setDisableTarget(c);
                           setCancelFuture(false);
                         }}
-                        className="flex items-center gap-1.5 text-xs font-medium"
+                        className="flex items-center gap-1.5 text-sm font-medium min-h-10"
                         style={{ color: COLORS.danger }}
                       >
                         <Ban size={12} /> Disabilita cliente
-                      </button>
-                    )}
-                    {!c.hasAccount && registeredClients.length > 0 && (
-                      <button onClick={() => openMerge(c)} className="flex items-center gap-1.5 text-xs font-medium" style={{ color: COLORS.primaryDark }}>
-                        <GitMerge size={12} /> Fondi con un cliente registrato
-                      </button>
-                    )}
-                    {c.hasAccount && (
-                      <button
-                        onClick={() => handleResetPassword(c.id)}
-                        disabled={resettingId === c.id}
-                        className="flex items-center gap-1.5 text-xs font-medium disabled:opacity-60"
-                        style={{ color: COLORS.primaryDark }}
-                      >
-                        <KeyRound size={12} /> {resettingId === c.id ? "Reset in corso…" : "Resetta password"}
-                      </button>
-                    )}
-                    {c.hasAccount && (
-                      <button
-                        onClick={() => handleResendPasswordReset(c.id)}
-                        disabled={resendLoading[c.id] === "reset"}
-                        className="flex items-center gap-1.5 text-xs font-medium disabled:opacity-60"
-                        style={{ color: COLORS.primaryDark }}
-                      >
-                        <Send size={12} /> {resendLoading[c.id] === "reset" ? "Invio…" : "Rinvia reset password"}
-                      </button>
-                    )}
-                    {c.hasAccount && authStatus[c.id] && !authStatus[c.id]!.emailConfirmed && (
-                      <button
-                        onClick={() => handleResendActivation(c.id)}
-                        disabled={resendLoading[c.id] === "activation"}
-                        className="flex items-center gap-1.5 text-xs font-medium disabled:opacity-60"
-                        style={{ color: COLORS.primaryDark }}
-                      >
-                        <Mail size={12} /> {resendLoading[c.id] === "activation" ? "Invio…" : "Rinvia link attivazione"}
                       </button>
                     )}
                   </div>
@@ -312,7 +454,7 @@ export function ClientsView({
             </div>
             <label className="flex items-center gap-1.5 mb-4" style={{ fontSize: 12.5, color: COLORS.ink }}>
               <input type="checkbox" checked={cancelFuture} onChange={(e) => setCancelFuture(e.target.checked)} />
-              Cancella anche le sue prenotazioni per lezioni future
+              Cancella anche le sue prenotazioni per classi future
             </label>
             <div className="flex justify-end gap-2">
               <button onClick={() => setDisableTarget(null)} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
@@ -324,7 +466,7 @@ export function ClientsView({
                   setDisableTarget(null);
                 }}
                 className="px-3 py-2 rounded-lg text-sm font-medium text-white"
-                style={{ background: COLORS.danger }}
+                style={{ background: COLORS.dangerFill }}
               >
                 Disabilita
               </button>
@@ -385,7 +527,7 @@ export function ClientsView({
                   <button onClick={() => setMergeTarget(null)} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
                     Indietro
                   </button>
-                  <button onClick={confirmMerge} className="px-3 py-2 rounded-lg text-sm font-medium text-white" style={{ background: COLORS.primary }}>
+                  <button onClick={confirmMerge} className="px-3 py-2 rounded-lg text-sm font-medium text-white" style={{ background: COLORS.primaryFill }}>
                     Conferma fusione
                   </button>
                 </div>

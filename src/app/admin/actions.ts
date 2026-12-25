@@ -500,7 +500,7 @@ export async function notifyClassChanged(
     .eq("id", classId)
     .maybeSingle();
   if (classErr) return { ok: false, error: classErr.message };
-  if (!cls) return { ok: false, error: "Lezione non trovata." };
+  if (!cls) return { ok: false, error: "Classe non trovata." };
 
   const { data: bookings, error: bookingsErr } = await ctx.supabase
     .from("bookings")
@@ -518,7 +518,7 @@ export async function notifyClassChanged(
   if (recipients.size === 0) return { ok: true, recipients: 0, pushed: 0 };
 
   const classType = Array.isArray(cls.class_types) ? cls.class_types[0] : cls.class_types;
-  const name = cls.is_individual ? INDIVIDUAL_LESSON_TITLE : (classType?.name as string | undefined) || "Lezione";
+  const name = cls.is_individual ? INDIVIDUAL_LESSON_TITLE : (classType?.name as string | undefined) || "Classe";
   const after = { date: cls.class_date, time: (cls.class_time || "").slice(0, 5), location: "" };
   const pushed = await sendScheduleChangeNotices(ctx, recipients, eventChangeMessage(name, change, after), {
     linkPath: "/area/prenotazioni",
@@ -530,7 +530,7 @@ export async function notifyClassChanged(
     "notify_class_changed",
     "classes",
     classId,
-    `Avviso cambio lezione "${name}" del ${after.date} — prenotati: ${recipients.size}, push: ${pushed}.`
+    `Avviso cambio classe "${name}" del ${after.date} — prenotati: ${recipients.size}, push: ${pushed}.`
   );
 
   return { ok: true, recipients: recipients.size, pushed };
@@ -560,7 +560,7 @@ export async function notifyIndividualClassAccepted(
     "notify_individual_class_accepted",
     "individual_class_requests",
     null,
-    `Email di accettazione lezione individuale a ${email}${sent ? "" : " (invio non riuscito)"}.`
+    `Email di accettazione classe individuale a ${email}${sent ? "" : " (invio non riuscito)"}.`
   );
 
   return { ok: true };
@@ -586,7 +586,7 @@ export async function notifyIndividualClassRejected(clientId: string, note: stri
     "notify_individual_class_rejected",
     "individual_class_requests",
     null,
-    `Email di rifiuto lezione individuale a ${email}${sent ? "" : " (invio non riuscito)"}.`
+    `Email di rifiuto classe individuale a ${email}${sent ? "" : " (invio non riuscito)"}.`
   );
 
   return { ok: true };
@@ -611,7 +611,7 @@ export async function runClassRemindersNow(
       "run_class_reminders",
       "cron_job_logs",
       null,
-      `Promemoria lezioni eseguito manualmente (${onlyToday ? "solo oggi" : "oggi e domani"}) — email: ${result.sent}.`
+      `Promemoria classi eseguito manualmente (${onlyToday ? "solo oggi" : "oggi e domani"}) — email: ${result.sent}.`
     );
   }
 

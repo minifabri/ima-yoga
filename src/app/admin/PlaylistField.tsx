@@ -14,7 +14,7 @@ export function PlaylistField({ value, onChange, audience }: { value: string; on
 
   return (
     <div className="mb-3">
-      <div className="flex items-center gap-1.5 mb-1.5" style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.primaryDark }}>
+      <div className="flex items-center gap-1.5 mb-1.5" style={{ fontSize: 12, fontWeight: 600, color: COLORS.primaryDark }}>
         <Music size={13} /> Playlist
       </div>
       <div className="flex items-center gap-1.5">
@@ -39,12 +39,12 @@ export function PlaylistField({ value, onChange, audience }: { value: string; on
           </a>
         )}
       </div>
-      <div className="flex items-center gap-1 mt-1" style={{ fontSize: 10.5, color: invalid ? COLORS.danger : COLORS.primaryDark }}>
+      <div className="flex items-center gap-1 mt-1" style={{ fontSize: 12, color: invalid ? COLORS.danger : COLORS.primaryDark }}>
         {invalid ? (
           "Il link non sembra valido: non verrà salvato."
         ) : (
           <>
-            <Eye size={11} /> Facoltativa — {audience}.
+            <Eye size={11} /> Facoltativa, {audience}.
           </>
         )}
       </div>

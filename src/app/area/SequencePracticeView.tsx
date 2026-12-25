@@ -166,7 +166,7 @@ export function SequencePracticeView({
         </div>
       </div>
       <div className="flex-shrink-0" style={{ height: 3, background: COLORS.subtle }}>
-        <div style={{ height: "100%", width: `${((index + 1) / steps.length) * 100}%`, background: COLORS.primary, transition: "width 200ms ease" }} />
+        <div style={{ height: "100%", width: `${((index + 1) / steps.length) * 100}%`, background: COLORS.primaryFill, transition: "width 200ms ease" }} />
       </div>
 
       <div
@@ -192,7 +192,7 @@ export function SequencePracticeView({
             <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.primaryDark, textTransform: "uppercase", letterSpacing: 0.3 }}>{step.sectionLabel}</div>
             {step.block && step.block.reps > 1 && (
               <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 px-2 py-1 rounded-full" style={{ fontSize: 11.5, fontWeight: 700, color: COLORS.primaryDark, background: withAlpha(COLORS.gold, 22) }}>
+                <div className="flex items-center gap-1 px-2 py-1 rounded-full" style={{ fontSize: 12, fontWeight: 700, color: COLORS.primaryDark, background: withAlpha(COLORS.gold, 22) }}>
                   <Repeat size={12} /> Giro {step.block.round} di {step.block.reps}
                 </div>
                 {/* Scorciatoia per chi non vuole scorrere tutti i giri: salta alla prima posizione dopo il blocco. */}
@@ -201,7 +201,7 @@ export function SequencePracticeView({
                     type="button"
                     onClick={() => setIndex(skipTo)}
                     className="flex items-center gap-1 px-2 py-1 rounded-full"
-                    style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft, border: `1px solid ${COLORS.border}` }}
+                    style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, border: `1px solid ${COLORS.border}` }}
                   >
                     <SkipForward size={12} /> Salta il blocco
                   </button>
@@ -288,7 +288,7 @@ export function SequencePracticeView({
                 <img src={next.item.imageUrl} alt="" width={44} height={44} style={{ width: 44, height: 44, borderRadius: 8, objectFit: "cover", background: COLORS.subtle, flexShrink: 0 }} />
               )}
               <div className="min-w-0">
-                <div style={{ fontSize: 10.5, fontWeight: 700, color: COLORS.primaryDark, textTransform: "uppercase", letterSpacing: 0.3 }}>Prossima</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.primaryDark, textTransform: "uppercase", letterSpacing: 0.3 }}>Prossima</div>
                 <div style={{ fontFamily: "var(--font-display)", fontSize: 15, color: COLORS.heading, lineHeight: 1.2, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                   {next.item.text}
                 </div>
@@ -296,7 +296,7 @@ export function SequencePracticeView({
               <ArrowRight size={18} style={{ color: COLORS.primaryDark, flexShrink: 0 }} />
             </button>
           ) : (
-            <button onClick={onClose} className="flex items-center gap-2 px-4 rounded-xl text-sm font-semibold text-white" style={{ background: COLORS.primary }}>
+            <button onClick={onClose} className="flex items-center gap-2 px-4 rounded-xl text-sm font-semibold text-white" style={{ background: COLORS.primaryFill }}>
               <Check size={16} /> Fine pratica
             </button>
           )}

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dateKey } from "@/app/admin/utils";
 import type {
   Announcement,
   AvailableIndividualSlot,
@@ -16,9 +17,22 @@ import type {
 
 type DB = SupabaseClient;
 
+// Prezzo di listino e regole del pacchetto, per dire al cliente quanto costa una
+// classe prima di prenotarla. Il calcolo vero lo fa comunque book_class().
+export async function fetchSingleClassPrice(supabase: DB): Promise<number | null> {
+  const { data } = await supabase.from("settings").select("single_class_price").eq("id", 1).maybeSingle();
+  return data ? Number(data.single_class_price) : null;
+}
+
+export async function fetchClassPriceOverride(supabase: DB, classId: string): Promise<number | null> {
+  const { data, error } = await supabase.from("classes").select("price_override").eq("id", classId).maybeSingle();
+  if (error) throw error;
+  return data?.price_override == null ? null : Number(data.price_override);
+}
+
 export async function fetchClassTypes(supabase: DB): Promise<ClassType[]> {
-  const { data } = await supabase.from("class_types").select("id, name, color, description").order("created_at");
-  return (data ?? []).map((t) => ({ id: t.id, name: t.name, color: t.color, description: t.description ?? "" }));
+  const { data } = await supabase.from("class_types").select("id, name, color, description, package_eligible").order("created_at");
+  return (data ?? []).map((t) => ({ id: t.id, name: t.name, color: t.color, description: t.description ?? "", packageEligible: !!t.package_eligible }));
 }
 
 export async function fetchLevels(supabase: DB): Promise<Level[]> {
@@ -242,7 +256,7 @@ export async function fetchMyPackages(supabase: DB): Promise<MyPackage[]> {
   const { data, error } = await supabase.from("packages").select("*").order("purchase_date", { ascending: false });
   if (error) throw error;
   const bookings = await fetchMyRawBookingsForPackages(supabase);
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = dateKey(new Date());
 
   return (data ?? []).map((p) => {
     const linked = bookings.filter((b) => b.packageId === p.id);

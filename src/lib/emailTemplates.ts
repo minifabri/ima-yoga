@@ -149,14 +149,14 @@ export function individualClassRejectedEmailHtml(details: { fullName: string; no
               ima yoga
             </div>
             <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#D6B36A; font-weight:700; margin-bottom:28px;">
-              Richiesta lezione individuale
+              Richiesta classe individuale
             </div>
 
             <p style="font-size:15px; line-height:1.6; color:#362D4A; margin:0 0 8px 0; text-align:left;">
               Ciao ${firstName}!
             </p>
             <p style="font-size:15px; line-height:1.6; color:#362D4A; margin:0 0 20px 0; text-align:left;">
-              Purtroppo non riesco a confermare la tua richiesta di lezione individuale per le date proposte.
+              Purtroppo non riesco a confermare la tua richiesta di classe individuale per le date proposte.
             </p>
             ${details.note ? `<p style="font-size:14px; line-height:1.6; color:#362D4A; margin:0 0 28px 0; text-align:left;">${details.note}</p>` : ""}
 

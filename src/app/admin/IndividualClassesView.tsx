@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertCircle, Calendar, CalendarClock, Check, ChevronDown, Eye, EyeOff, Plus, Trash2, User, X } from "lucide-react";
+import { Calendar, CalendarClock, Check, ChevronDown, Eye, EyeOff, Plus, Trash2, User, X } from "lucide-react";
+import { useAdmin } from "./AdminShell";
 import { COLORS, withAlpha } from "./colors";
 import { Modal, inputStyle } from "./ui";
 import { dateKey } from "./utils";
@@ -38,7 +39,7 @@ export function IndividualClassesView({
   const [tab, setTab] = useState<"requests" | "scheduled" | "slots">("requests");
   const [requests, setRequests] = useState<IndividualClassRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState("");
+  const { showToast } = useAdmin();
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [pastSlotsOpen, setPastSlotsOpen] = useState(false);
@@ -52,11 +53,6 @@ export function IndividualClassesView({
   const [rejecting, setRejecting] = useState<IndividualClassRequest | null>(null);
   const [rejectNote, setRejectNote] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
-
-  function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3200);
-  }
 
   useEffect(() => {
     db.fetchIndividualClassRequests(supabase)
@@ -118,14 +114,11 @@ export function IndividualClassesView({
   async function handleClassModalSave(item: ClassItem) {
     const isNew = !classes.some((c) => c.id === item.id);
     const isSlot = item.personalClientId == null;
-    try {
-      await saveClassItem(item);
-      setEditClass(null);
-      setNewSlotOpen(false);
-      showToast(isSlot ? (isNew ? "Slot creato." : "Slot aggiornato.") : isNew ? "Lezione creata." : "Lezione aggiornata.");
-    } catch {
-      showToast("Il salvataggio non è riuscito.");
-    }
+    // Se non riesce, il messaggio lo mostra il modulo, che resta aperto.
+    await saveClassItem(item);
+    setEditClass(null);
+    setNewSlotOpen(false);
+    showToast(isSlot ? (isNew ? "Slot creato." : "Slot aggiornato.") : isNew ? "Classe creata." : "Classe aggiornata.");
   }
   async function toggleSlotPublished(slot: ClassItem) {
     try {
@@ -138,7 +131,7 @@ export function IndividualClassesView({
   // dalle scelte del cliente: prima si gestisce la richiesta.
   function askDeleteClass(id: string) {
     if (requests.some((r) => r.status === "pending" && r.proposedSlotIds.includes(id))) {
-      showToast("Questo slot è proposto in una richiesta in attesa: gestisci prima quella richiesta.");
+      showToast("Questo slot è proposto in una richiesta in attesa, gestisci prima quella richiesta.");
       return;
     }
     setConfirmDeleteClass(id);
@@ -172,10 +165,11 @@ export function IndividualClassesView({
         cur.map((r) => (r.id === request.id ? { ...r, status: "accepted", chosenSlotId: slotId, resultingClassId: item.id } : r))
       );
       setAcceptModal(null);
-      showToast("Richiesta accettata: lezione assegnata al cliente.");
+      showToast("Richiesta accettata, classe assegnata al cliente.");
       notifyIndividualClassAccepted(request.clientId, { date: item.date, time: item.time }).catch(() => {});
-    } catch {
+    } catch (err) {
       showToast("Non è stato possibile completare l'accettazione. Riprova.");
+      throw err;
     } finally {
       setBusyId(null);
     }
@@ -207,12 +201,12 @@ export function IndividualClassesView({
   return (
     <div>
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2.5">
-        <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 600, color: COLORS.heading }}>Lezioni individuali</div>
+        <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 600, color: COLORS.heading }}>Classi individuali</div>
         {tab === "slots" && (
           <button
             onClick={() => setNewSlotOpen(true)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white"
-            style={{ background: COLORS.primary }}
+            style={{ background: COLORS.primaryFill }}
           >
             <Plus size={15} /> Nuovo slot
           </button>
@@ -223,7 +217,7 @@ export function IndividualClassesView({
         <button
           onClick={() => setTab("requests")}
           className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium"
-          style={{ background: tab === "requests" ? COLORS.primary : "transparent", color: tab === "requests" ? "#fff" : COLORS.ink }}
+          style={{ background: tab === "requests" ? COLORS.primaryFill : "transparent", color: tab === "requests" ? "#fff" : COLORS.ink }}
         >
           Richieste
           {pendingRequests.length > 0 && (
@@ -233,7 +227,7 @@ export function IndividualClassesView({
                 minWidth: 16,
                 height: 16,
                 padding: "0 3px",
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 700,
                 background: tab === "requests" ? "rgba(255,255,255,0.3)" : COLORS.gold,
                 color: tab === "requests" ? "#fff" : "#fff",
@@ -246,29 +240,18 @@ export function IndividualClassesView({
         <button
           onClick={() => setTab("scheduled")}
           className="px-3.5 py-2 text-sm font-medium"
-          style={{ background: tab === "scheduled" ? COLORS.primary : "transparent", color: tab === "scheduled" ? "#fff" : COLORS.ink }}
+          style={{ background: tab === "scheduled" ? COLORS.primaryFill : "transparent", color: tab === "scheduled" ? "#fff" : COLORS.ink }}
         >
           Programmate
         </button>
         <button
           onClick={() => setTab("slots")}
           className="px-3.5 py-2 text-sm font-medium"
-          style={{ background: tab === "slots" ? COLORS.primary : "transparent", color: tab === "slots" ? "#fff" : COLORS.ink }}
+          style={{ background: tab === "slots" ? COLORS.primaryFill : "transparent", color: tab === "slots" ? "#fff" : COLORS.ink }}
         >
           Slot disponibili
         </button>
       </div>
-
-      {toast && (
-        <div className="mb-4 flex items-center gap-2 text-sm rounded-lg px-3 py-2" style={{ background: COLORS.subtle, color: COLORS.primaryDark }}>
-          {toast.includes("riuscit") || toast.includes("Errore") || toast.includes("non è stato") || toast.includes("gestisci prima") ? (
-            <AlertCircle size={15} color={COLORS.danger} />
-          ) : (
-            <Check size={15} />
-          )}
-          {toast}
-        </div>
-      )}
 
       {loading ? (
         <div style={{ fontSize: 13, color: COLORS.inkSoft }}>Caricamento…</div>
@@ -332,7 +315,7 @@ export function IndividualClassesView({
                         disabled={busyId === r.id}
                         onClick={() => openAccept(r)}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-                        style={{ background: COLORS.primary }}
+                        style={{ background: COLORS.primaryFill }}
                       >
                         <Check size={13} /> Accetta
                       </button>
@@ -387,7 +370,7 @@ export function IndividualClassesView({
           {upcomingClasses.length === 0 ? (
             <div className="flex flex-col items-center justify-center text-center py-14" style={{ color: COLORS.inkSoft }}>
               <User size={28} className="mb-2" />
-              <div style={{ fontSize: 13.5 }}>Nessuna lezione individuale in programma.</div>
+              <div style={{ fontSize: 13.5 }}>Nessuna classe individuale in programma.</div>
             </div>
           ) : (
             <div className="flex flex-col gap-2">
@@ -400,7 +383,7 @@ export function IndividualClassesView({
           {pastClasses.length > 0 && (
             <div className="mt-6">
               <button onClick={() => setPastClassesOpen((v) => !v)} className="flex items-center gap-2" style={{ color: COLORS.heading }}>
-                <span style={{ fontSize: 13.5, fontWeight: 600 }}>Lezioni passate</span>
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>Classi passate</span>
                 <span style={{ fontSize: 12, color: COLORS.inkSoft }}>({pastClasses.length})</span>
                 <ChevronDown size={15} color={COLORS.inkSoft} style={{ transform: pastClassesOpen ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
               </button>
@@ -431,7 +414,7 @@ export function IndividualClassesView({
                 >
                   <div className="flex-1" style={{ minWidth: 140 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 600 }}>{formatSlotLabel(s)}</div>
-                    {s.notes && <div style={{ fontSize: 11.5, color: COLORS.inkSoft }}>{s.notes}</div>}
+                    {s.notes && <div style={{ fontSize: 12, color: COLORS.inkSoft }}>{s.notes}</div>}
                   </div>
                   <button
                     title={s.published ? "Pubblicato — clicca per mettere in bozza" : "Bozza — clicca per pubblicare"}
@@ -507,7 +490,7 @@ export function IndividualClassesView({
       {confirmDeleteClass && (
         <Modal onClose={() => setConfirmDeleteClass(null)} width={360}>
           <div className="p-5">
-            <div className="font-semibold mb-1">Eliminare questa lezione o slot?</div>
+            <div className="font-semibold mb-1">Eliminare questa classe o slot?</div>
             <div style={{ fontSize: 13, color: COLORS.inkSoft }} className="mb-4">
               L&apos;azione non può essere annullata. Le prenotazioni associate andranno perse.
             </div>
@@ -515,7 +498,7 @@ export function IndividualClassesView({
               <button onClick={() => setConfirmDeleteClass(null)} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
                 Annulla
               </button>
-              <button onClick={() => handleDeleteClass(confirmDeleteClass)} className="px-3 py-2 rounded-lg text-sm font-medium text-white" style={{ background: COLORS.danger }}>
+              <button onClick={() => handleDeleteClass(confirmDeleteClass)} className="px-3 py-2 rounded-lg text-sm font-medium text-white" style={{ background: COLORS.dangerFill }}>
                 Elimina
               </button>
             </div>
@@ -578,7 +561,7 @@ export function IndividualClassesView({
                 disabled={busyId === rejecting.id}
                 onClick={handleReject}
                 className="px-3 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-60"
-                style={{ background: COLORS.danger }}
+                style={{ background: COLORS.dangerFill }}
               >
                 Rifiuta richiesta
               </button>
@@ -610,7 +593,7 @@ function ScheduledClassRow({
     >
       <div className="flex-1" style={{ minWidth: 140 }}>
         <div style={{ fontSize: 13.5, fontWeight: 600 }}>{formatSlotLabel({ date: item.date, time: item.time || "—" })}</div>
-        <div style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+        <div style={{ fontSize: 12, color: COLORS.inkSoft }}>
           {client?.name || "Cliente"}
         </div>
       </div>

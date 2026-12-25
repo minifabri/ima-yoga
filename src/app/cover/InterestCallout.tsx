@@ -9,8 +9,8 @@ type Kind = "live" | "registrate" | "entrambe";
 const OPTIONS: { kind: Exclude<Kind, "entrambe">; name: string; description: string }[] = [
   {
     kind: "live",
-    name: "Lezioni in diretta",
-    description: "In streaming, all'orario della lezione: ci colleghiamo e pratichiamo insieme, in tempo reale.",
+    name: "Classi in diretta",
+    description: "In streaming, all'orario della classe: ci colleghiamo e pratichiamo insieme, in tempo reale.",
   },
   {
     kind: "registrate",

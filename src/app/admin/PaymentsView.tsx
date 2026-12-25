@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Wallet, PackagePlus, Moon, User, CheckSquare, Square, Check, Trash2, Plus, Pencil, Ticket, AlertCircle, CalendarClock } from "lucide-react";
-import { Badge, Field, inputStyle } from "./ui";
+import { Badge, ConfirmDialog, Field, Tabs, inputStyle } from "./ui";
+import { formatDateShort, formatDay } from "@/lib/dates";
 import { COLORS, withAlpha } from "./colors";
 import { classTitle } from "@/lib/classTitle";
 import { daysSince, formatLune, isPastClass, owedAmount } from "./utils";
@@ -43,6 +44,9 @@ export function PaymentsView({
   onDeleteLedgerEntry: (id: string) => void;
   onMarkClassPaymentPaid: (classId: string, clientId: string) => void;
 }) {
+  const [tab, setTab] = useState<"due" | "packages" | "events" | "ledger">("due");
+  const [confirmDeletePkg, setConfirmDeletePkg] = useState<PackageWithUsage | null>(null);
+  const [confirmSettle, setConfirmSettle] = useState<LedgerEntry | null>(null);
   const [expandedClientId, setExpandedClientId] = useState<string | null>(null);
   const [sellOpen, setSellOpen] = useState(false);
   const [sellQuery, setSellQuery] = useState("");
@@ -150,15 +154,15 @@ export function PaymentsView({
         style={{ fontSize: 12.5, borderLeft: `3px solid ${overdue ? COLORS.danger : COLORS.border}` }}
       >
         <span style={{ color: overdue ? COLORS.ink : COLORS.inkSoft }}>
-          {it.date} {it.time && `· ${it.time}`} — {classTitle(it.isIndividual, it.typeId, typeById)} ·{" "}
+          {formatDateShort(it.date)}{it.time && `, ${it.time}`} · {classTitle(it.isIndividual, it.typeId, typeById)} ·{" "}
           <span style={{ color: overdue ? COLORS.danger : COLORS.inkSoft, fontWeight: 600 }}>{formatLune(it.owed)}</span>
           {it.status === "partial" && <span style={{ color: COLORS.inkSoft }}> (parziale)</span>}
           {overdue && (
             <span style={{ fontSize: 11, color: COLORS.danger }}> · {days === 0 ? "oggi" : days === 1 ? "da 1 giorno" : `da ${days} giorni`}</span>
           )}
         </span>
-        <button onClick={() => onMarkClassPaymentPaid(it.classId, clientId)} className="flex items-center gap-1 font-semibold" style={{ color: COLORS.success, fontSize: 11.5 }}>
-          <Check size={12} /> Segna pagato
+        <button onClick={() => onMarkClassPaymentPaid(it.classId, clientId)} className="flex items-center gap-1.5 px-3 rounded-lg font-semibold" style={{ minHeight: 40, color: COLORS.primaryDark, fontSize: 13, border: `1px solid ${withAlpha(COLORS.primary, 45)}` }}>
+          <Check size={14} /> Segna pagato
         </button>
       </div>
     );
@@ -243,12 +247,32 @@ export function PaymentsView({
     setLedgerNote("");
   }
 
+  const packagesOwed = packages.filter((p) => p.price > p.paidAmount).length;
+  const eventsOwed = eventPaymentGroups.filter((g) => g.owed > 0).length;
+
   return (
     <div>
-      <div className="mb-6">
+      <h1 className="mb-3" style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 600, color: COLORS.heading }}>
+        Pagamenti
+      </h1>
+      <div className="mb-5">
+        <Tabs
+          label="Tipo di pagamento"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { key: "due", label: "Classi", count: overdueClients.length, alert: true },
+            { key: "packages", label: "Pacchetti", count: packagesOwed },
+            { key: "events", label: "Eventi", count: eventsOwed },
+            { key: "ledger", label: "Saldi", count: ledger.length },
+          ]}
+        />
+      </div>
+
+      <div className="mb-6" hidden={tab !== "due"}>
         <div className="flex items-center gap-2 mb-2">
           <Wallet size={16} color={COLORS.heading} />
-          <div style={{ fontFamily: "var(--font-display)", fontSize: 19, fontWeight: 600, color: COLORS.heading }}>Da riscuotere</div>
+          <div style={{ fontFamily: "var(--font-display)", fontSize: 19, fontWeight: 600, color: COLORS.heading }}>Da riscuotere per le classi</div>
         </div>
         {overdueClients.length > 0 && (
           <div
@@ -258,16 +282,16 @@ export function PaymentsView({
             <AlertCircle size={17} color={COLORS.danger} className="flex-shrink-0" style={{ marginTop: 1 }} />
             <div style={{ fontSize: 12.5, color: COLORS.ink }}>
               <div style={{ fontWeight: 700, color: COLORS.danger }}>
-                Pagamenti arretrati: {formatLune(overdueGrandTotal)}
+                Pagamenti arretrati, {formatLune(overdueGrandTotal)}
               </div>
-              {overdueClassCount} {overdueClassCount === 1 ? "lezione già svolta" : "lezioni già svolte"} da saldare, {overdueClients.length}{" "}
+              {overdueClassCount} {overdueClassCount === 1 ? "classe già svolta" : "classi già svolte"} da saldare, {overdueClients.length}{" "}
               {overdueClients.length === 1 ? "cliente" : "clienti"}. I clienti con l&apos;app vedono un promemoria discreto nella loro area.
             </div>
           </div>
         )}
         {outstandingList.length === 0 ? (
           <div style={{ fontSize: 13, color: COLORS.inkSoft }} className="px-1">
-            Tutti in regola: nessun pagamento in sospeso.
+            Tutti in regola, nessun pagamento in sospeso.
           </div>
         ) : (
           <div className="flex flex-col gap-2">
@@ -318,13 +342,13 @@ export function PaymentsView({
         )}
       </div>
 
-      <div className="mb-6">
+      <div className="mb-6" hidden={tab !== "events"}>
         <div className="flex items-center gap-2 mb-2">
           <Ticket size={16} color={COLORS.heading} />
           <div style={{ fontFamily: "var(--font-display)", fontSize: 19, fontWeight: 600, color: COLORS.heading }}>Eventi</div>
         </div>
         {eventsError && (
-          <div className="mb-2 flex items-center gap-1.5 px-1" style={{ fontSize: 11.5, color: COLORS.danger }}>
+          <div className="mb-2 flex items-center gap-1.5 px-1" style={{ fontSize: 12, color: COLORS.danger }}>
             <AlertCircle size={13} /> Errore nel caricamento dei pagamenti eventi.
           </div>
         )}
@@ -341,7 +365,7 @@ export function PaymentsView({
                   <button onClick={() => setExpandedEventId(isOpen ? null : g.eventId)} className="w-full flex items-center justify-between px-4 py-3 text-left gap-2 flex-wrap">
                     <div>
                       <span style={{ fontSize: 14, fontWeight: 600 }}>{g.event!.name}</span>
-                      <span style={{ fontSize: 11.5, color: COLORS.inkSoft }}> · {g.event!.date}</span>
+                      <span style={{ fontSize: 12, color: COLORS.inkSoft }}> · {formatDateShort(g.event!.date)}</span>
                     </div>
                     {g.owed > 0 ? (
                       isPastClass(g.event!.date, g.event!.time) ? (
@@ -384,13 +408,13 @@ export function PaymentsView({
         )}
       </div>
 
-      <div className="mb-6">
+      <div className="mb-6" hidden={tab !== "packages"}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <PackagePlus size={16} color={COLORS.heading} />
             <div style={{ fontFamily: "var(--font-display)", fontSize: 19, fontWeight: 600, color: COLORS.heading }}>Pacchetti</div>
           </div>
-          <button onClick={() => setSellOpen((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-lg text-white" style={{ background: COLORS.primary }}>
+          <button onClick={() => setSellOpen((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-lg text-white" style={{ background: COLORS.primaryFill }}>
             <Plus size={14} /> Vendi pacchetto
           </button>
         </div>
@@ -424,7 +448,7 @@ export function PaymentsView({
                         <User size={13} color={COLORS.inkSoft} /> {c.name}
                       </button>
                     ))}
-                    <div className="px-3 py-1.5" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+                    <div className="px-3 py-1.5" style={{ fontSize: 12, color: COLORS.inkSoft }}>
                       Oppure invio come nuovo cliente
                     </div>
                   </div>
@@ -435,8 +459,8 @@ export function PaymentsView({
 
             {sellClientId && linkableClasses.length > 0 && (
               <div className="mb-2 p-2 rounded-lg" style={{ background: COLORS.subtle }}>
-                <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft }} className="mb-1.5">
-                  Lezioni già prenotate da collegare a questo pacchetto (facoltativo)
+                <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft }} className="mb-1.5">
+                  Classi già prenotate da collegare a questo pacchetto (facoltativo)
                 </div>
                 <div className="flex flex-col gap-1">
                   {linkableClasses.map((c) => {
@@ -444,7 +468,7 @@ export function PaymentsView({
                     return (
                       <button key={c.id} onClick={() => toggleLink(c.id)} className="flex items-center gap-1.5 text-left" style={{ fontSize: 12 }}>
                         {sel ? <CheckSquare size={13} color={COLORS.primary} /> : <Square size={13} color={COLORS.inkSoft} />}
-                        {c.date} {c.time && `· ${c.time}`} — {classTitle(c.isIndividual, c.typeId, typeById)}
+                        {formatDateShort(c.date)}{c.time && `, ${c.time}`} · {classTitle(c.isIndividual, c.typeId, typeById)}
                       </button>
                     );
                   })}
@@ -453,10 +477,10 @@ export function PaymentsView({
             )}
 
             <div className="flex items-center justify-between">
-              <span style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
-                {defaults.packageSize} lezioni · {formatLune(defaults.packagePrice)}
+              <span style={{ fontSize: 12, color: COLORS.inkSoft }}>
+                {defaults.packageSize} classi · {formatLune(defaults.packagePrice)}
               </span>
-              <button onClick={confirmSell} className="px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primary }}>
+              <button onClick={confirmSell} className="px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primaryFill }}>
                 Registra
               </button>
             </div>
@@ -478,12 +502,12 @@ export function PaymentsView({
                 <div key={p.id} className="p-3 rounded-xl" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
                   <div className="flex items-center justify-between mb-1">
                     <span style={{ fontSize: 13.5, fontWeight: 600 }}>{clientById[p.clientId]?.name || "Cliente"}</span>
-                    <div className="flex items-center gap-2">
-                      <button onClick={() => (isEditing ? setEditingPkgId(null) : startEditPkg(p))} style={{ color: COLORS.primaryDark }} title="Modifica pacchetto">
-                        <Pencil size={13} />
+                    <div className="flex items-center" style={{ margin: "-8px -10px -8px 0" }}>
+                      <button onClick={() => (isEditing ? setEditingPkgId(null) : startEditPkg(p))} className="flex items-center justify-center" style={{ width: 40, height: 40, color: COLORS.primaryDark }} title="Modifica pacchetto" aria-label="Modifica pacchetto">
+                        <Pencil size={16} />
                       </button>
-                      <button onClick={() => onDeletePackage(p.id)} style={{ color: COLORS.inkSoft }}>
-                        <Trash2 size={13} />
+                      <button onClick={() => setConfirmDeletePkg(p)} className="flex items-center justify-center" style={{ width: 40, height: 40, color: COLORS.inkSoft }} title="Elimina pacchetto" aria-label="Elimina pacchetto">
+                        <Trash2 size={16} />
                       </button>
                     </div>
                   </div>
@@ -494,7 +518,7 @@ export function PaymentsView({
                         <Field label="Data acquisto">
                           <input type="date" value={editDraft.date} onChange={(e) => setEditDraft((d) => ({ ...d, date: e.target.value }))} style={{ ...inputStyle, fontSize: 12 }} />
                         </Field>
-                        <Field label={`Lezioni svolte (su ${p.size})`}>
+                        <Field label={`Classi svolte (su ${p.size})`}>
                           <input
                             type="number"
                             min={0}
@@ -516,21 +540,20 @@ export function PaymentsView({
                         </Field>
                       </div>
                       <div style={{ fontSize: 11, color: COLORS.inkSoft }} className="mb-2">
-                        Calcolato in automatico dalle lezioni prenotate: {p.autoUsed} svolte finora. Cambia il numero solo per correggere lezioni fatte prima di usare l&apos;app.
+                        Calcolato in automatico dalle classi prenotate, {p.autoUsed} svolte finora. Cambia il numero solo per correggere classi fatte prima di usare l&apos;app.
                       </div>
                       <div className="flex justify-end gap-2">
                         <button onClick={() => setEditingPkgId(null)} className="px-2.5 py-1 rounded-md text-xs font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
                           Annulla
                         </button>
-                        <button onClick={() => saveEditPkg(p)} className="px-2.5 py-1 rounded-md text-xs font-semibold text-white" style={{ background: COLORS.primary }}>
+                        <button onClick={() => saveEditPkg(p)} className="px-2.5 py-1 rounded-md text-xs font-semibold text-white" style={{ background: COLORS.primaryFill }}>
                           Salva
                         </button>
                       </div>
                     </div>
                   ) : (
                     <div style={{ fontSize: 12, color: COLORS.inkSoft }} className="mb-1.5">
-                      Acquistato il {p.date} · {p.usedCount}/{p.size} lezioni svolte
-                      {futureReserved > 0 && ` · ${futureReserved} prenotate per il futuro`} · {p.remaining} disponibili
+                      Acquistato il {formatDay(p.date)} · {p.usedCount} svolte{futureReserved > 0 && ` · ${futureReserved} prenotate`} · {p.remaining} disponibili su {p.size}
                     </div>
                   )}
 
@@ -538,7 +561,7 @@ export function PaymentsView({
                     <div className="mb-2 flex flex-col gap-0.5">
                       {linked.map((l, i) => (
                         <span key={i} style={{ fontSize: 11, color: COLORS.inkSoft }}>
-                          · {l.date} {l.time && `· ${l.time}`} — {classTitle(l.isIndividual, l.typeId, typeById)}
+                          {formatDateShort(l.date)}{l.time && `, ${l.time}`} · {classTitle(l.isIndividual, l.typeId, typeById)}
                         </span>
                       ))}
                     </div>
@@ -557,15 +580,16 @@ export function PaymentsView({
                             value={payAmounts[p.id] ?? ""}
                             onChange={(e) => setPayAmounts((a) => ({ ...a, [p.id]: e.target.value }))}
                             placeholder="lune"
-                            style={{ width: 60, fontSize: 12, border: `1px solid ${COLORS.border}`, borderRadius: 6, padding: "3px 6px" }}
+                            aria-label="Importo pagato in lune"
+                            style={{ width: 80, height: 40, fontSize: 13, border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: "3px 8px", background: COLORS.bg }}
                           />
                           <button
                             onClick={() => {
                               onRecordPackagePayment(p.id, Number(payAmounts[p.id]) || debt);
                               setPayAmounts((a) => ({ ...a, [p.id]: "" }));
                             }}
-                            className="text-xs font-semibold px-2 py-1 rounded-md text-white"
-                            style={{ background: COLORS.primary }}
+                            className="text-sm font-semibold px-3 rounded-lg text-white"
+                            style={{ minHeight: 40, background: COLORS.primaryFill }}
                           >
                             Registra
                           </button>
@@ -580,18 +604,18 @@ export function PaymentsView({
         )}
       </div>
 
-      <div>
+      <div hidden={tab !== "ledger"}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Moon size={16} color={COLORS.heading} />
             <div style={{ fontFamily: "var(--font-display)", fontSize: 19, fontWeight: 600, color: COLORS.heading }}>Crediti e debiti</div>
           </div>
-          <button onClick={() => setLedgerOpen((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-lg text-white" style={{ background: COLORS.primary }}>
+          <button onClick={() => setLedgerOpen((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-lg text-white" style={{ background: COLORS.primaryFill }}>
             <Plus size={14} /> Aggiungi nota
           </button>
         </div>
-        <div style={{ fontSize: 11.5, color: COLORS.inkSoft }} className="mb-2">
-          Per saldi non legati a una classe o a un pacchetto specifico — es. un anticipo o un conto in sospeso da prima.
+        <div style={{ fontSize: 12, color: COLORS.inkSoft }} className="mb-2">
+          Per saldi non legati a una classe o a un pacchetto specifico, per esempio un anticipo o un conto in sospeso da prima.
         </div>
 
         {ledgerOpen && (
@@ -621,7 +645,7 @@ export function PaymentsView({
                       <User size={13} color={COLORS.inkSoft} /> {c.name}
                     </button>
                   ))}
-                  <div className="px-3 py-1.5" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+                  <div className="px-3 py-1.5" style={{ fontSize: 12, color: COLORS.inkSoft }}>
                     Oppure invio come nuovo cliente
                   </div>
                 </div>
@@ -632,14 +656,14 @@ export function PaymentsView({
                 <button
                   onClick={() => setLedgerKind("debt")}
                   className="flex-1 py-2 text-xs font-semibold"
-                  style={{ background: ledgerKind === "debt" ? COLORS.danger : "transparent", color: ledgerKind === "debt" ? "#fff" : COLORS.ink }}
+                  style={{ background: ledgerKind === "debt" ? COLORS.dangerFill : "transparent", color: ledgerKind === "debt" ? "#fff" : COLORS.ink }}
                 >
                   Debito
                 </button>
                 <button
                   onClick={() => setLedgerKind("credit")}
                   className="flex-1 py-2 text-xs font-semibold"
-                  style={{ background: ledgerKind === "credit" ? COLORS.success : "transparent", color: ledgerKind === "credit" ? "#fff" : COLORS.ink }}
+                  style={{ background: ledgerKind === "credit" ? COLORS.successFill : "transparent", color: ledgerKind === "credit" ? "#fff" : COLORS.ink }}
                 >
                   Credito
                 </button>
@@ -648,7 +672,7 @@ export function PaymentsView({
             </div>
             <input value={ledgerNote} onChange={(e) => setLedgerNote(e.target.value)} placeholder="Nota (facoltativa)" style={{ ...inputStyle, marginBottom: 8 }} />
             <div className="flex justify-end">
-              <button onClick={confirmLedger} className="px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primary }}>
+              <button onClick={confirmLedger} className="px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primaryFill }}>
                 Salva
               </button>
             </div>
@@ -672,16 +696,45 @@ export function PaymentsView({
                       {e.kind === "debt" ? "Debito" : "Credito"} {formatLune(e.amount)}
                     </span>
                     {e.note && <span style={{ color: COLORS.inkSoft }}> — {e.note}</span>}
-                    <span style={{ color: COLORS.inkSoft }}> · {e.date}</span>
+                    <span style={{ color: COLORS.inkSoft }}> · {formatDay(e.date)}</span>
                   </div>
-                  <button onClick={() => onDeleteLedgerEntry(e.id)} className="flex items-center gap-1 text-xs font-semibold" style={{ color: COLORS.primaryDark }}>
-                    <Check size={12} /> Salda
+                  <button onClick={() => setConfirmSettle(e)} className="flex items-center gap-1.5 px-3 rounded-lg text-sm font-semibold" style={{ minHeight: 40, color: COLORS.primaryDark, border: `1px solid ${COLORS.border}` }}>
+                    <Check size={14} /> Salda
                   </button>
                 </div>
               ))}
           </div>
         )}
       </div>
+
+      {confirmDeletePkg && (
+        <ConfirmDialog
+          title="Eliminare questo pacchetto?"
+          confirmLabel="Elimina pacchetto"
+          onClose={() => setConfirmDeletePkg(null)}
+          onConfirm={() => {
+            onDeletePackage(confirmDeletePkg.id);
+            setConfirmDeletePkg(null);
+          }}
+        >
+          Il pacchetto di {clientById[confirmDeletePkg.clientId]?.name || "questo cliente"} e i pagamenti registrati spariranno. L&apos;azione non può essere annullata.
+        </ConfirmDialog>
+      )}
+      {confirmSettle && (
+        <ConfirmDialog
+          title={confirmSettle.kind === "debt" ? "Debito saldato?" : "Credito usato?"}
+          confirmLabel="Sì, togli dalla lista"
+          tone="primary"
+          onClose={() => setConfirmSettle(null)}
+          onConfirm={() => {
+            onDeleteLedgerEntry(confirmSettle.id);
+            setConfirmSettle(null);
+          }}
+        >
+          {clientById[confirmSettle.clientId]?.name || "Cliente"}, {formatLune(confirmSettle.amount)}
+          {confirmSettle.note ? ` (${confirmSettle.note})` : ""}. La nota verrà eliminata.
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

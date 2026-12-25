@@ -5,7 +5,7 @@ import { Bell, CalendarCheck, CalendarPlus, Megaphone, PackagePlus, Search, Send
 import { COLORS, withAlpha } from "./colors";
 import { EmojiPicker } from "./EmojiPicker";
 import { RichTextEditor } from "./RichTextEditor";
-import { inputStyle } from "./ui";
+import { inputStyle, useConfirm } from "./ui";
 import { dateKey } from "./utils";
 import { classTitle } from "@/lib/classTitle";
 import type { Announcement, AnnouncementTarget, ClassItem, ClassType, ClientItem, ClientNotice, EventItem } from "./types";
@@ -41,6 +41,7 @@ export function NoticesView({
   onUpdateAnnouncement: (id: string, patch: Partial<Pick<Announcement, "message" | "active">>) => void;
   onRemoveAnnouncement: (id: string) => void;
 }) {
+  const { ask, dialog } = useConfirm();
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [message, setMessage] = useState("");
@@ -131,11 +132,12 @@ export function NoticesView({
 
   return (
     <div className="flex flex-col gap-6">
+      {dialog}
       <div>
         <div style={{ fontFamily: "var(--font-display)", fontSize: 19, fontWeight: 600, color: COLORS.heading }} className="mb-1 flex items-center gap-1.5">
           <Megaphone size={17} /> Avviso generale
         </div>
-        <div style={{ fontSize: 11.5, color: COLORS.inkSoft }} className="mb-3">
+        <div style={{ fontSize: 12, color: COLORS.inkSoft }} className="mb-3">
           Appare come banner nell&apos;area clienti; ogni cliente può chiuderlo, resta comunque visibile agli altri finché non lo disattivi qui. Se
           colleghi una classe o un evento, il banner mostra il bottone «Prenota» e sparisce da solo quando la data è passata.
         </div>
@@ -155,11 +157,11 @@ export function NoticesView({
                   <button
                     onClick={() => onUpdateAnnouncement(a.id, { active: !a.active })}
                     title={a.active ? "Clicca per disattivare" : "Clicca per attivare"}
-                    style={{ fontSize: 10.5, fontWeight: 700, color: a.active ? COLORS.goldText : COLORS.inkSoft, whiteSpace: "nowrap" }}
+                    style={{ fontSize: 12, fontWeight: 700, color: a.active ? COLORS.goldText : COLORS.inkSoft, whiteSpace: "nowrap" }}
                   >
                     {a.active ? "Attivo" : "Spento"}
                   </button>
-                  <button onClick={() => onRemoveAnnouncement(a.id)} title="Elimina" style={{ color: COLORS.danger, flexShrink: 0 }}>
+                  <button onClick={() => ask({ title: "Eliminare questo avviso?", onConfirm: () => onRemoveAnnouncement(a.id) })} title="Elimina avviso" className="flex items-center justify-center" style={{ width: 40, height: 40, color: COLORS.danger, flexShrink: 0 }}>
                     <Trash2 size={14} />
                   </button>
                 </div>
@@ -184,9 +186,9 @@ export function NoticesView({
           })}
           {announcements.length === 0 && <div style={{ fontSize: 12, color: COLORS.inkSoft }}>Nessun avviso ancora.</div>}
         </div>
-        <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Nuovo avviso generale</div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Nuovo avviso generale</div>
         <RichTextEditor value={newAnnouncement} onChange={setNewAnnouncement} minHeight={50} />
-        <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft, margin: "8px 0 4px" }}>Bottone «Prenota» (facoltativo)</div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, margin: "8px 0 4px" }}>Bottone «Prenota» (facoltativo)</div>
         <select value={newAnnouncementTarget} onChange={(e) => setNewAnnouncementTarget(e.target.value)} style={inputStyle}>
           <option value="">Nessun bottone</option>
           {promotableClasses.length > 0 && (
@@ -212,7 +214,7 @@ export function NoticesView({
           onClick={addAnnouncement}
           disabled={!newAnnouncement.trim() && !newAnnouncementTarget}
           className="mt-2 flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
-          style={{ background: COLORS.primary }}
+          style={{ background: COLORS.primaryFill }}
         >
           <Send size={14} /> Pubblica avviso
         </button>
@@ -223,7 +225,7 @@ export function NoticesView({
           Nuovo avviso personale
         </div>
         <div className="rounded-xl p-4" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 6 }}>Destinatari</div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 6 }}>Destinatari</div>
 
           {selectedIds.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-2">
@@ -232,7 +234,7 @@ export function NoticesView({
                   key={id}
                   className="inline-flex items-center gap-1 rounded-full"
                   style={{
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: 600,
                     color: COLORS.primaryDark,
                     background: withAlpha(COLORS.primary, 14),
@@ -282,7 +284,7 @@ export function NoticesView({
                         height: 16,
                         borderRadius: 4,
                         border: `1.5px solid ${checked ? COLORS.primary : COLORS.border}`,
-                        background: checked ? COLORS.primary : "transparent",
+                        background: checked ? COLORS.primaryFill : "transparent",
                         color: "#fff",
                       }}
                     >
@@ -295,7 +297,7 @@ export function NoticesView({
             )}
           </div>
 
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Messaggio</div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Messaggio</div>
           <div className="flex items-start gap-1.5 mb-3">
             <textarea
               ref={messageRef}
@@ -312,7 +314,7 @@ export function NoticesView({
             onClick={handleSend}
             disabled={selectedIds.length === 0 || !message.trim() || sending}
             className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
-            style={{ background: COLORS.primary }}
+            style={{ background: COLORS.primaryFill }}
           >
             <Send size={14} />
             {sending ? "Invio…" : `Invia a ${selectedIds.length || ""} ${selectedIds.length === 1 ? "cliente" : "clienti"}`.trim()}
@@ -351,7 +353,7 @@ export function NoticesView({
                     <span
                       className="inline-flex items-center rounded-full"
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: 700,
                         color: n.read ? COLORS.success : COLORS.goldText,
                         background: withAlpha(n.read ? COLORS.success : COLORS.gold, 14),
@@ -366,7 +368,7 @@ export function NoticesView({
                     {n.createdAt.slice(0, 10)}
                   </div>
                 </div>
-                <button onClick={() => onDeleteNotice(n.id)} title="Elimina" style={{ color: COLORS.inkSoft, flexShrink: 0 }}>
+                <button onClick={() => ask({ title: "Eliminare questo avviso?", onConfirm: () => onDeleteNotice(n.id) })} title="Elimina avviso" className="flex items-center justify-center" style={{ width: 40, height: 40, color: COLORS.inkSoft, flexShrink: 0 }}>
                   <Trash2 size={14} />
                 </button>
               </div>

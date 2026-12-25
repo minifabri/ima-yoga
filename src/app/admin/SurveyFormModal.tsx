@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { X, Trash2, Eye, EyeOff, ExternalLink, Mail, Bell, Search, UserCheck } from "lucide-react";
-import { Modal, Field, Switch, inputStyle, ImageUploadField } from "./ui";
+import { Trash2, Eye, EyeOff, ExternalLink, Mail, Bell, Search, UserCheck } from "lucide-react";
+import { Modal, Field, Switch, inputStyle, ImageUploadField, CloseButton, useUnsavedGuard } from "./ui";
 import { COLORS, withAlpha } from "./colors";
 import { slugify } from "./utils";
 import { RichTextEditor } from "./RichTextEditor";
@@ -176,18 +176,19 @@ export function SurveyFormModal({
     }
   }
 
+  const { requestClose, guardDialog } = useUnsavedGuard({ title, slug, descriptionHtml, coverImageLightUrl, coverImageDarkUrl, coverImageFit, startsAtInput, endsAtInput, published, notifyEmail, notifySiteNotice, excludedClientIds, questions }, onClose, handleSave);
+
   return (
-    <Modal onClose={onClose} width={620}>
+    <Modal onClose={requestClose} width={620} pageOnMobile>
+      {guardDialog}
       <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: `1px solid ${COLORS.border}` }}>
         <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>
           {editing ? "Modifica sondaggio" : "Nuovo sondaggio"}
         </div>
-        <button onClick={onClose} className="flex items-center justify-center" style={{ width: 36, height: 36 }}>
-          <X size={18} />
-        </button>
+        <CloseButton onClick={requestClose} />
       </div>
 
-      <div className="p-5 overflow-y-auto" style={{ flex: 1 }}>
+      <div className="p-5 overflow-y-auto" style={{ flex: 1, minHeight: 0 }}>
         <button
           type="button"
           onClick={() => setPublished((v) => !v)}
@@ -199,7 +200,7 @@ export function SurveyFormModal({
           }}
         >
           {published ? <Eye size={15} /> : <EyeOff size={15} />}
-          <span className="flex-1 text-left">{published ? "Pubblicato — visibile a tutti" : "Bozza — visibile solo a te"}</span>
+          <span className="flex-1 text-left">{published ? "Pubblicato, visibile a tutti" : "Bozza, visibile solo a te"}</span>
           <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.8 }}>{published ? "Rendi bozza" : "Pubblica"}</span>
         </button>
 
@@ -233,7 +234,7 @@ export function SurveyFormModal({
               {notifySiteNotice && (
                 <div
                   className="rounded-lg px-2.5 py-2"
-                  style={{ fontSize: 11.5, color: COLORS.inkSoft, background: withAlpha(COLORS.gold, 10), border: `1px solid ${withAlpha(COLORS.gold, 25)}` }}
+                  style={{ fontSize: 12, color: COLORS.inkSoft, background: withAlpha(COLORS.gold, 10), border: `1px solid ${withAlpha(COLORS.gold, 25)}` }}
                 >
                   Anteprima: «Nuovo sondaggio disponibile: {title.trim() || "…"}. Tocca qui per rispondere.»
                 </div>
@@ -243,7 +244,7 @@ export function SurveyFormModal({
             {(notifyEmail || notifySiteNotice) && (
               <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${withAlpha(COLORS.primary, 20)}` }}>
                 <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-1.5" style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft }}>
+                  <div className="flex items-center gap-1.5" style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft }}>
                     <UserCheck size={13} /> Destinatari
                   </div>
                   <span style={{ fontSize: 11, color: COLORS.inkSoft }}>
@@ -358,12 +359,13 @@ export function SurveyFormModal({
           <SurveyQuestionsEditor questions={questions} onChange={setQuestions} />
         </div>
 
-        {error && (
-          <div className="text-sm rounded-lg px-3 py-2 mt-3" style={{ background: withAlpha(COLORS.danger, 14), color: COLORS.danger }}>
-            {error}
-          </div>
-        )}
       </div>
+
+      {error && (
+        <div role="alert" className="px-5 py-2.5" style={{ fontSize: 13.5, color: COLORS.danger, background: withAlpha(COLORS.danger, 10), borderTop: `1px solid ${COLORS.border}` }}>
+          {error}
+        </div>
+      )}
 
       <div className="flex items-center justify-between px-5 py-4 flex-wrap gap-2.5" style={{ borderTop: `1px solid ${COLORS.border}` }}>
         <div>
@@ -374,10 +376,10 @@ export function SurveyFormModal({
           )}
         </div>
         <div className="flex gap-2 flex-shrink-0 ml-auto">
-          <button onClick={onClose} className="px-3.5 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
+          <button onClick={requestClose} className="px-3.5 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
             Annulla
           </button>
-          <button disabled={saving} onClick={handleSave} className="px-3.5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: COLORS.primary }}>
+          <button disabled={saving} onClick={handleSave} className="px-3.5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: COLORS.primaryFill }}>
             {saving ? "Salvo…" : "Salva sondaggio"}
           </button>
         </div>

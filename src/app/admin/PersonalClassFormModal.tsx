@@ -1,14 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { X, Plus, Trash2, Search, Download, Gift, Eye, EyeOff, User } from "lucide-react";
+import { AlertCircle, X, Plus, Trash2, Search, Download, Gift, Eye, EyeOff, User } from "lucide-react";
 import { downloadIcsFile } from "@/lib/ics";
 import { INDIVIDUAL_LESSON_TITLE, individualLessonIcsTitle } from "@/lib/classTitle";
 import { normalizePlaylistUrl } from "@/lib/playlist";
-import { Modal, Field, inputStyle } from "./ui";
+import { Modal, Field, inputStyle, CloseButton, useUnsavedGuard } from "./ui";
 import { PlaylistField } from "./PlaylistField";
 import { COLORS, withAlpha } from "./colors";
 import { genId, dateKey } from "./utils";
+import { isWeekend } from "@/lib/dates";
 import type { ClassItem, ClientItem, Level, Payment, PaymentStatus } from "./types";
 
 // assignClientId: usato dal flusso di accettazione di una richiesta di lezione
@@ -50,7 +51,7 @@ function assignedPayment(opts: { isFree: boolean; price: number }): Payment {
 // d'attesa, niente multi-selezione), la capienza è sempre 1 e le iscrizioni
 // non sono mai "aperte" — è l'admin ad assegnare/riassegnare il cliente a
 // mano. Senza cliente la lezione è uno slot: pubblicato, i clienti lo possono
-// scegliere quando richiedono una lezione individuale. La riserva di
+// scegliere quando richiedono una classe individuale. La riserva di
 // visibilità (solo il cliente assegnato la vede in calendario) è applicata
 // lato database da public_classes() e dalla RLS di classes, non qui.
 export function PersonalClassFormModal({
@@ -70,7 +71,7 @@ export function PersonalClassFormModal({
   defaultTime: string;
   singleClassPrice: number;
   onClose: () => void;
-  onSave: (item: ClassItem) => void;
+  onSave: (item: ClassItem) => Promise<void>;
   onDelete: (id: string) => void;
   onAddClient: (client: ClientItem) => void;
 }) {
@@ -98,6 +99,9 @@ export function PersonalClassFormModal({
     });
   });
   const [query, setQuery] = useState("");
+  const [newId] = useState(genId);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const client = clientId ? clients.find((c) => c.id === clientId) : null;
@@ -136,9 +140,9 @@ export function PersonalClassFormModal({
     });
   }
 
-  function handleSave() {
-    onSave({
-      id: editing ? base!.id : genId(),
+  function buildItem(): ClassItem {
+    return {
+      id: editing ? base!.id : newId,
       date,
       time,
       typeId: null,
@@ -156,19 +160,40 @@ export function PersonalClassFormModal({
       payments: clientId && payment ? { [clientId]: { ...payment, price: effectivePrice(), amount: isFree ? 0 : payment.amount } } : {},
       isIndividual: true,
       personalClientId: clientId,
-    });
+    };
   }
 
+  // Il modulo resta aperto finché il salvataggio non è andato a buon fine: se
+  // qualcosa va storto i dati scritti non si perdono e si può riprovare.
+  async function handleSave() {
+    if (saving) return;
+    if (!date || !time) return setSaveError("Indica data e orario.");
+    if (isWeekend(date)) return setSaveError("Sabato e domenica non ci sono classi. Per il weekend crea un evento.");
+    setSaveError("");
+    setSaving(true);
+    try {
+      await onSave(buildItem());
+    } catch {
+      setSaveError("Il salvataggio non è riuscito. Quello che hai scritto è ancora qui, riprova tra poco.");
+      setSaving(false);
+    }
+  }
+
+  const { requestClose, guardDialog } = useUnsavedGuard(
+    { date, time, levelId, notes, description, playlistUrl, priceOverride, isFree, published, clientId, payment },
+    onClose,
+    handleSave
+  );
+
   return (
-    <Modal onClose={onClose} width={460} pageOnMobile>
+    <Modal onClose={requestClose} width={460} pageOnMobile label={editing ? "Modifica classe individuale" : "Nuova classe individuale"}>
+      {guardDialog}
       <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: `1px solid ${COLORS.border}` }}>
         <div className="flex items-center gap-2" style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>
           <User size={16} color={COLORS.primary} />
-          {editing ? "Modifica lezione individuale" : "Nuova lezione individuale"}
+          {editing ? "Modifica classe individuale" : "Nuova classe individuale"}
         </div>
-        <button onClick={onClose} className="flex items-center justify-center" style={{ width: 36, height: 36 }}>
-          <X size={18} />
-        </button>
+        <CloseButton onClick={requestClose} />
       </div>
 
       <div className="p-5 overflow-y-auto" style={{ flex: 1, minHeight: 0 }}>
@@ -184,7 +209,7 @@ export function PersonalClassFormModal({
         >
           {published ? <Eye size={15} /> : <EyeOff size={15} />}
           <span className="flex-1 text-left">
-            {published ? (clientId ? "Pubblicata — visibile solo al cliente assegnato" : "Slot pubblicato — i clienti lo possono richiedere") : "Bozza — visibile solo a te"}
+            {published ? (clientId ? "Pubblicata, visibile solo al cliente assegnato" : "Slot pubblicato, i clienti lo possono richiedere") : "Bozza, visibile solo a te"}
           </span>
           <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.8 }}>{published ? "Rendi bozza" : "Pubblica"}</span>
         </button>
@@ -234,30 +259,30 @@ export function PersonalClassFormModal({
           }}
         >
           <Gift size={13} />
-          {isFree ? "Lezione gratuita" : "Segna come gratuita"}
+          {isFree ? "Classe gratuita" : "Segna come gratuita"}
         </button>
 
         <Field label="Note">
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Facoltativo" style={{ ...inputStyle, resize: "vertical" }} />
         </Field>
-        <div className="flex items-center gap-1" style={{ fontSize: 10.5, color: COLORS.inkSoft, marginTop: -4, marginBottom: 12 }}>
-          <EyeOff size={11} /> Solo per te — il cliente non la vede.
+        <div className="flex items-center gap-1" style={{ fontSize: 12, color: COLORS.inkSoft, marginTop: -4, marginBottom: 12 }}>
+          <EyeOff size={11} /> Solo per te, il cliente non la vede.
         </div>
 
         <div className="p-2.5 rounded-lg mb-4" style={{ background: COLORS.subtle, border: `1px solid ${COLORS.border}` }}>
-          <div className="flex items-center gap-1.5 mb-1.5" style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.primaryDark }}>
+          <div className="flex items-center gap-1.5 mb-1.5" style={{ fontSize: 12, fontWeight: 600, color: COLORS.primaryDark }}>
             <Eye size={13} /> Descrizione per il cliente
           </div>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={2}
-            placeholder="Facoltativa — si aggiunge a quella della tipologia, se presente"
+            placeholder="Facoltativa, si aggiunge a quella della tipologia, se presente"
             style={{ ...inputStyle, resize: "vertical", background: COLORS.card }}
           />
         </div>
 
-        <PlaylistField value={playlistUrl} onChange={setPlaylistUrl} audience="il cliente la troverà aprendo questa lezione" />
+        <PlaylistField value={playlistUrl} onChange={setPlaylistUrl} audience="il cliente la troverà aprendo questa classe" />
 
         <div className="pt-1" style={{ borderTop: `1px solid ${COLORS.border}` }}>
           <div style={{ fontSize: 13, fontWeight: 600 }} className="mt-3 mb-2">
@@ -351,12 +376,18 @@ export function PersonalClassFormModal({
             </div>
           )}
           {!client && (
-            <div style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
-              Senza cliente è uno <strong>slot disponibile</strong>: pubblicato, i clienti lo possono scegliere quando richiedono una lezione individuale.
+            <div style={{ fontSize: 12, color: COLORS.inkSoft }}>
+              Senza cliente è uno <strong>slot disponibile</strong>: pubblicato, i clienti lo possono scegliere quando richiedono una classe individuale.
             </div>
           )}
         </div>
       </div>
+
+      {saveError && (
+        <div role="alert" className="flex items-center gap-2 px-5 py-2.5" style={{ fontSize: 13.5, color: COLORS.danger, background: withAlpha(COLORS.danger, 10), borderTop: `1px solid ${COLORS.border}` }}>
+          <AlertCircle size={16} className="flex-shrink-0" /> {saveError}
+        </div>
+      )}
 
       <div className="flex items-center justify-between px-5 py-4 flex-wrap gap-2.5" style={{ borderTop: `1px solid ${COLORS.border}` }}>
         <div className="flex items-center gap-3 flex-wrap">
@@ -373,17 +404,17 @@ export function PersonalClassFormModal({
             }
             className="flex items-center gap-1.5 text-sm font-medium"
             style={{ color: COLORS.primaryDark }}
-            title="Scarica questa lezione come file .ics"
+            title="Scarica questa classe come file .ics"
           >
             <Download size={14} /> <span className="hidden sm:inline">Calendario</span>
           </button>
         </div>
         <div className="flex gap-2 flex-shrink-0 ml-auto">
-          <button onClick={onClose} className="px-3.5 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
+          <button onClick={requestClose} className="px-3.5 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
             Annulla
           </button>
-          <button onClick={handleSave} className="px-3.5 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primary }}>
-            Salva lezione
+          <button disabled={saving} onClick={handleSave} className="px-3.5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: COLORS.primaryFill }}>
+            {saving ? "Salvo…" : "Salva classe"}
           </button>
         </div>
       </div>

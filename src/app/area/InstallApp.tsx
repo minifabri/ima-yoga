@@ -148,7 +148,7 @@ export function InstallApp({
             <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.ink }}>
               {nudge === "install" ? "Metti ima yoga sul telefono" : "Attiva le notifiche"}
             </div>
-            <div style={{ fontSize: 11.5, color: COLORS.inkSoft, lineHeight: 1.4, marginTop: 1 }}>
+            <div style={{ fontSize: 12, color: COLORS.inkSoft, lineHeight: 1.4, marginTop: 1 }}>
               {nudge === "install"
                 ? "Come un'app, con le notifiche."
                 : "Ti avviso quando si libera un posto o c'è una novità per te."}
@@ -158,7 +158,7 @@ export function InstallApp({
             type="button"
             onClick={() => (nudge === "install" ? onGuideOpenChange(true) : onOpenPushSettings())}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex-shrink-0"
-            style={{ background: COLORS.primary }}
+            style={{ background: COLORS.primaryFill }}
           >
             {nudge === "install" ? "Come si fa" : "Attiva"}
           </button>
@@ -211,7 +211,7 @@ export function InstallApp({
                       onClick={() => setTab(t)}
                       className="flex-1 py-2 text-sm font-medium"
                       style={{
-                        background: activeTab === t ? COLORS.primary : "transparent",
+                        background: activeTab === t ? COLORS.primaryFill : "transparent",
                         color: activeTab === t ? "#fff" : COLORS.inkSoft,
                       }}
                     >
@@ -248,7 +248,7 @@ export function InstallApp({
                           type="button"
                           onClick={install}
                           className="flex items-center justify-center gap-1.5 w-full mt-2 px-3 py-2.5 rounded-lg text-sm font-semibold text-white"
-                          style={{ background: COLORS.primary }}
+                          style={{ background: COLORS.primaryFill }}
                         >
                           <Download size={15} /> Installa l&apos;app
                         </button>
@@ -298,7 +298,7 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
     <div className="flex items-start gap-3">
       <span
         className="flex items-center justify-center rounded-full flex-shrink-0"
-        style={{ width: 22, height: 22, fontSize: 11.5, fontWeight: 700, background: withAlpha(COLORS.primary, 14), color: COLORS.primary }}
+        style={{ width: 22, height: 22, fontSize: 12, fontWeight: 700, background: withAlpha(COLORS.primary, 14), color: COLORS.primary }}
       >
         {n}
       </span>
@@ -313,7 +313,7 @@ function InlineIcon({ icon }: { icon: ReactNode }) {
   return (
     <span
       className="inline-flex items-center justify-center rounded"
-      style={{ minWidth: 20, height: 20, padding: "0 3px", verticalAlign: -4, border: `1px solid ${COLORS.border}`, color: COLORS.ink, fontSize: 10 }}
+      style={{ minWidth: 20, height: 20, padding: "0 3px", verticalAlign: -4, border: `1px solid ${COLORS.border}`, color: COLORS.ink, fontSize: 11 }}
     >
       {icon}
     </span>

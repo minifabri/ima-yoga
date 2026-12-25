@@ -35,7 +35,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
           type="button"
           onClick={() => reset()}
           className="mt-5 py-2.5 px-6 rounded-lg text-sm font-semibold text-white"
-          style={{ background: "var(--primary)" }}
+          style={{ background: "var(--primary-fill)" }}
         >
           Riprova
         </button>

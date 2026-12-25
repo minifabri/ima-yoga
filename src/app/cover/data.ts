@@ -25,7 +25,7 @@ export const CARD_SECTIONS: CardSection[] = [
     title: "Una pratica, diversi modi di esplorarla.",
     kicker: "Pratica",
     Icon: LezioniIcon,
-    intro: "Lezioni di yoga in piccoli gruppi e individuali, ispirate al Vinyasa.",
+    intro: "Classi di yoga in piccoli gruppi e individuali, ispirate al Vinyasa.",
     paragraphs: ["Ogni classe ha un focus diverso, per costruire la pratica nel tempo ed esplorarne aspetti e possibilità differenti."],
     // Sotto ai testi compare l'elenco delle classi con la descrizione (ClassList).
     cta: { label: "Vai al calendario", href: "/calendario" },
@@ -37,7 +37,7 @@ export const CARD_SECTIONS: CardSection[] = [
     title: "Sequenze",
     kicker: "Da praticare a casa",
     Icon: SequenzeIcon,
-    intro: "Le sequenze delle lezioni, posizione per posizione.",
+    intro: "Le sequenze delle classi, posizione per posizione.",
     paragraphs: ["Per ripassare quello che abbiamo fatto insieme, ricordare l'ordine delle posizioni e praticare in autonomia."],
     // Sotto ai testi compare l'anteprima delle sequenze in vetrina (CoverSequences).
     cta: { label: "Registrati per vederle tutte", href: "/signup?next=/area/sequenze" },
@@ -51,7 +51,7 @@ export const CARD_SECTIONS: CardSection[] = [
     Icon: MeditazioneIcon,
     intro: "Pratiche guidate per rallentare, ascoltare e tornare al centro.",
     paragraphs: ["Meditazioni guidate, mindfulness e incontri a tema per calmare la mente e aprire il cuore. Torna al centro. Sempre."],
-    cta: { label: "Scopri la meditazione", href: "/calendario" },
+    cta: { label: "Vedi i prossimi incontri", href: "#eventi" },
   },
   {
     id: "eventi",
@@ -87,7 +87,7 @@ export const CARD_SECTIONS: CardSection[] = [
     kicker: "Scrivimi",
     Icon: ContattiIcon,
     intro: "Hai domande o vuoi collaborare con me?",
-    paragraphs: ["Scrivimi per informazioni su orari e lezioni, o per qualsiasi altra domanda."],
+    paragraphs: ["Scrivimi per informazioni su orari e classi, o per qualsiasi altra domanda."],
     cta: { label: "Scrivimi", href: "#contatti-form" },
   },
 ];
@@ -169,7 +169,7 @@ export const PRACTICE_MODES = [
       "Classi con pochi partecipanti, per mantenere l'energia della pratica condivisa senza perdere attenzione e cura individuale.",
   },
   {
-    name: "Lezioni individuali",
+    name: "Classi individuali",
     description:
       "Una pratica costruita intorno a te, ai tuoi obiettivi e al punto in cui ti trovi, con un percorso e una progressione personalizzati.",
   },

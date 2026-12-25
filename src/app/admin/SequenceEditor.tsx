@@ -50,7 +50,7 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { COLORS, withAlpha } from "./colors";
-import { Field, Modal, Switch, inputStyle } from "./ui";
+import { Field, Modal, Switch, inputStyle, useConfirm } from "./ui";
 import { swapSides } from "./utils";
 import { saveSequence, deleteSequence, fetchSequenceTemplate } from "./data";
 import { notifySequenceAssigned } from "./actions";
@@ -104,7 +104,7 @@ type SequenceVisibility = "private" | "catalog" | "showcase";
 const VISIBILITY_OPTIONS: { value: SequenceVisibility; label: string; hint: string }[] = [
   { value: "private", label: "Privata", hint: "La vedono solo gli allievi a cui la assegni." },
   { value: "catalog", label: "Catalogo iscritti", hint: "Visibile a tutti gli iscritti nel catalogo dell'area riservata." },
-  { value: "showcase", label: "In vetrina", hint: "Nel catalogo iscritti e mostrata in anteprima in copertina (sezione Lezioni) anche a chi non è registrato: titolo, tipo, numero di posizioni e alcune miniature." },
+  { value: "showcase", label: "In vetrina", hint: "Nel catalogo iscritti e mostrata in anteprima in copertina (sezione Classi) anche a chi non è registrato: titolo, tipo, numero di posizioni e alcune miniature." },
 ];
 
 // --- Drag-and-drop -----------------------------------------------------------
@@ -236,7 +236,7 @@ function DropLine({ side, gap = 6 }: { side: DropLineSide; gap?: number }) {
         right: 0,
         height: 3,
         borderRadius: 999,
-        background: COLORS.primary,
+        background: COLORS.primaryFill,
         boxShadow: `0 0 0 2px ${withAlpha(COLORS.primary, 20)}`,
         pointerEvents: "none",
         zIndex: 5,
@@ -406,6 +406,7 @@ export function SequenceEditor({
   onDeleted?: (id: string) => void;
   onClose: () => void;
 }) {
+  const { ask, dialog } = useConfirm();
   const router = useRouter();
   const [classTypeId, setClassTypeId] = useState<string>(sequence?.classTypeId ?? classTypes[0]?.id ?? "");
   const [name, setName] = useState(sequence?.name ?? "");
@@ -521,6 +522,12 @@ export function SequenceEditor({
       mq.removeEventListener("change", update);
       mqTablet.removeEventListener("change", update);
     };
+  }, []);
+
+  // La barra di navigazione del telefono lascia il posto a quella dell'editor.
+  useEffect(() => {
+    document.body.classList.add("hide-bottom-nav");
+    return () => document.body.classList.remove("hide-bottom-nav");
   }, []);
 
   const guardLeave = dirty || saving;
@@ -1285,13 +1292,13 @@ export function SequenceEditor({
                 aria-checked={visibility === o.value}
                 onClick={() => setVisibility(o.value)}
                 className="px-3 py-1.5 text-xs font-medium"
-                style={{ background: visibility === o.value ? COLORS.primary : COLORS.card, color: visibility === o.value ? "#fff" : COLORS.ink }}
+                style={{ background: visibility === o.value ? COLORS.primaryFill : COLORS.card, color: visibility === o.value ? "#fff" : COLORS.ink }}
               >
                 {o.label}
               </button>
             ))}
           </div>
-          <div style={{ fontSize: 11.5, color: COLORS.inkSoft, lineHeight: 1.4 }}>
+          <div style={{ fontSize: 12, color: COLORS.inkSoft, lineHeight: 1.4 }}>
             {VISIBILITY_OPTIONS.find((o) => o.value === visibility)?.hint} Indipendente dall&apos;assegnazione agli allievi.
           </div>
         </div>
@@ -1327,7 +1334,7 @@ export function SequenceEditor({
 
           {(notifyEmail || notifySiteNotice) && newlyAssignedClients.length > 1 && (
             <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${withAlpha(COLORS.primary, 20)}` }}>
-              <div className="flex items-center gap-1.5 mb-1.5" style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft }}>
+              <div className="flex items-center gap-1.5 mb-1.5" style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft }}>
                 <UserCheck size={13} /> Destinatari
               </div>
               <div className="flex flex-col rounded-lg" style={{ border: `1px solid ${COLORS.border}`, background: COLORS.card }}>
@@ -1596,7 +1603,7 @@ export function SequenceEditor({
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3">
           {sequence && (
-            <button onClick={handleDelete} disabled={saving} className="text-sm font-medium px-1" style={{ color: COLORS.danger }}>
+            <button onClick={() => ask({ title: "Eliminare questa sequenza?", onConfirm: handleDelete })} disabled={saving} className="text-sm font-medium px-1" style={{ color: COLORS.danger }}>
               Elimina sequenza
             </button>
           )}
@@ -1720,7 +1727,7 @@ export function SequenceEditor({
                 }}
                 disabled={saving || loadingTemplate}
                 className="px-3 py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-                style={{ background: COLORS.primary }}
+                style={{ background: COLORS.primaryFill }}
               >
                 {saving ? "Salvo…" : "Salva ed esci"}
               </button>
@@ -1751,7 +1758,7 @@ export function SequenceEditor({
                 if (!hasContent) return null;
                 return (
                   <div key={idx} className="mb-4">
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: COLORS.primaryDark, textTransform: "uppercase", letterSpacing: 0.3 }} className="mb-1.5">
+                    <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.primaryDark, textTransform: "uppercase", letterSpacing: 0.3 }} className="mb-1.5">
                       {s.label}
                     </div>
                     <div className="flex flex-col gap-1.5">
@@ -1786,7 +1793,7 @@ export function SequenceEditor({
                   <Share2 size={14} /> Condividi
                 </button>
               )}
-              <button onClick={handlePrint} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primary }}>
+              <button onClick={handlePrint} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primaryFill }}>
                 <Download size={14} /> Esporta PDF
               </button>
             </div>
@@ -1795,6 +1802,7 @@ export function SequenceEditor({
           <PrintSheet title={sheetTitle} sheetSections={sheetSections} />
         </Modal>
       )}
+      {dialog}
     </div>
   );
 }
@@ -1809,7 +1817,7 @@ function ItemMetaInputs({ item, onUpdate }: { item: EditItem; onUpdate: (patch: 
           min={0}
           value={item.reps ?? ""}
           onChange={(e) => onUpdate({ reps: e.target.value === "" ? null : Number(e.target.value) })}
-          style={{ ...inputStyle, width: 52, padding: "3px 6px", fontSize: 11.5 }}
+          style={{ ...inputStyle, width: 52, padding: "3px 6px", fontSize: 12 }}
         />
       </label>
       <label className="flex items-center gap-1" style={{ fontSize: 11, color: COLORS.inkSoft }}>
@@ -1820,9 +1828,9 @@ function ItemMetaInputs({ item, onUpdate }: { item: EditItem; onUpdate: (patch: 
           value={item.holdValue ?? ""}
           onChange={(e) => onUpdate({ holdValue: e.target.value === "" ? null : Number(e.target.value) })}
           placeholder="durata"
-          style={{ ...inputStyle, width: 60, padding: "3px 6px", fontSize: 11.5 }}
+          style={{ ...inputStyle, width: 60, padding: "3px 6px", fontSize: 12 }}
         />
-        <select value={item.holdUnit ?? "seconds"} onChange={(e) => onUpdate({ holdUnit: e.target.value as HoldUnit })} style={{ ...inputStyle, padding: "3px 6px", fontSize: 11.5, width: "auto" }}>
+        <select value={item.holdUnit ?? "seconds"} onChange={(e) => onUpdate({ holdUnit: e.target.value as HoldUnit })} style={{ ...inputStyle, padding: "3px 6px", fontSize: 12, width: "auto" }}>
           <option value="seconds">secondi</option>
           <option value="minutes">minuti</option>
           <option value="breaths">respiri</option>
@@ -1900,7 +1908,7 @@ function ItemBreathSection({ item, onUpdate }: { item: EditItem; onUpdate: (patc
               value={item.onInhale ?? ""}
               onChange={(e) => onUpdate({ onInhale: e.target.value })}
               placeholder="cosa fai durante l'inspiro (facoltativo)"
-              style={{ ...inputStyle, padding: "3px 6px", fontSize: 11.5 }}
+              style={{ ...inputStyle, padding: "3px 6px", fontSize: 12 }}
             />
           )}
           {exhaleOn && (
@@ -1908,7 +1916,7 @@ function ItemBreathSection({ item, onUpdate }: { item: EditItem; onUpdate: (patc
               value={item.onExhale ?? ""}
               onChange={(e) => onUpdate({ onExhale: e.target.value })}
               placeholder="cosa fai durante l'espiro (facoltativo)"
-              style={{ ...inputStyle, padding: "3px 6px", fontSize: 11.5 }}
+              style={{ ...inputStyle, padding: "3px 6px", fontSize: 12 }}
             />
           )}
         </div>
@@ -2133,7 +2141,7 @@ function SectionEditor({
           {section.rows.length === 0 && (
             <div
               style={{
-                fontSize: 11.5,
+                fontSize: 12,
                 color: rowDropIndex !== null ? COLORS.primaryDark : COLORS.inkSoft,
                 textAlign: "center",
                 padding: "14px 8px",
@@ -2148,7 +2156,7 @@ function SectionEditor({
           )}
 
           <div className="flex items-center gap-3 flex-wrap">
-            <button onClick={() => onOpenPicker(null)} className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white" style={{ background: COLORS.primary }}>
+            <button onClick={() => onOpenPicker(null)} className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white" style={{ background: COLORS.primaryFill }}>
               <Plus size={13} /> Aggiungi posizione
             </button>
             {addingCustom ? (
@@ -2161,7 +2169,7 @@ function SectionEditor({
                   onKeyDown={(e) => e.key === "Enter" && submitCustom()}
                   autoFocus
                 />
-                <button onClick={submitCustom} className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white" style={{ background: COLORS.primary }}>
+                <button onClick={submitCustom} className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white" style={{ background: COLORS.primaryFill }}>
                   Aggiungi
                 </button>
                 <button onClick={() => setAddingCustom(false)} className="text-xs px-1" style={{ color: COLORS.inkSoft }}>
@@ -2458,7 +2466,7 @@ function BlockBody({
       )}
 
       <div className="flex items-center gap-2 flex-wrap">
-        <button onClick={() => onOpenPicker()} className="flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-lg text-white" style={{ background: COLORS.primary }}>
+        <button onClick={() => onOpenPicker()} className="flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-lg text-white" style={{ background: COLORS.primaryFill }}>
           <Plus size={11} /> Aggiungi al blocco
         </button>
         {addingCustom ? (
@@ -2758,7 +2766,7 @@ function MobileSectionCard({
           {section.rows.length === 0 && (
             <div
               style={{
-                fontSize: 11.5,
+                fontSize: 12,
                 color: rowDropIndex !== null ? COLORS.primaryDark : COLORS.inkSoft,
                 textAlign: "center",
                 padding: "14px 8px",
@@ -2773,7 +2781,7 @@ function MobileSectionCard({
           )}
 
           <div className="flex items-center gap-2 flex-wrap">
-            <button onClick={() => onOpenPicker(null)} className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white" style={{ background: COLORS.primary }}>
+            <button onClick={() => onOpenPicker(null)} className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white" style={{ background: COLORS.primaryFill }}>
               <Plus size={13} /> Aggiungi dal catalogo
             </button>
             <button onClick={onAddBlock} className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg" style={{ border: `1px solid ${COLORS.border}`, color: COLORS.primaryDark }}>
@@ -2855,7 +2863,7 @@ function MacroCategoryPicker({
             setCategoryFilter("all");
           }}
           className="flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold transition"
-          style={{ background: macro === "asana" ? COLORS.primary : "transparent", color: macro === "asana" ? "#fff" : COLORS.inkSoft }}
+          style={{ background: macro === "asana" ? COLORS.primaryFill : "transparent", color: macro === "asana" ? "#fff" : COLORS.inkSoft }}
         >
           Asana
         </button>
@@ -2865,7 +2873,7 @@ function MacroCategoryPicker({
             setCategoryFilter("all");
           }}
           className="flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold transition"
-          style={{ background: macro === "pranayama" ? COLORS.primary : "transparent", color: macro === "pranayama" ? "#fff" : COLORS.inkSoft }}
+          style={{ background: macro === "pranayama" ? COLORS.primaryFill : "transparent", color: macro === "pranayama" ? "#fff" : COLORS.inkSoft }}
         >
           Pranayama
         </button>
@@ -3062,7 +3070,7 @@ function PosePalette({
             ))}
           </div>
           {filtered.length === 0 && (
-            <div style={{ fontSize: 11.5, color: COLORS.inkSoft }} className="text-center py-6">
+            <div style={{ fontSize: 12, color: COLORS.inkSoft }} className="text-center py-6">
               Nessuna posizione trovata.
             </div>
           )}
@@ -3126,7 +3134,7 @@ function PaletteThumb({ pose, parentPose }: { pose: PoseCatalogItem; parentPose?
       )}
       <div className="min-w-0">
         <div style={{ fontSize: 12, lineHeight: 1.3, color: COLORS.ink, overflowWrap: "anywhere" }}>{displayName}</div>
-        {parentPose && <div style={{ fontSize: 10, lineHeight: 1.3, color: COLORS.inkSoft }}>Variante di {parentPose.name}</div>}
+        {parentPose && <div style={{ fontSize: 11, lineHeight: 1.3, color: COLORS.inkSoft }}>Variante di {parentPose.name}</div>}
       </div>
     </button>
   );

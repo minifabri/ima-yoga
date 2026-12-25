@@ -156,7 +156,7 @@ export function DrishtiPicker({
               <DrishtiEyeIcon size={13} />
               <div>
                 <div style={{ fontSize: 12.5, fontWeight: 600, color: value === d ? COLORS.primaryDark : COLORS.ink }}>{DRISHTI_LABELS[d].name}</div>
-                <div style={{ fontSize: 10.5, color: COLORS.inkSoft }}>{DRISHTI_LABELS[d].detail}</div>
+                <div style={{ fontSize: 12, color: COLORS.inkSoft }}>{DRISHTI_LABELS[d].detail}</div>
               </div>
             </button>
           ))}

@@ -15,6 +15,10 @@
   --gold-text: #e3c481; /* oro per testo e contorni di controlli: uguale a --gold al buio */
   --success: #97b98c;
   --danger: #d38f77;
+  /* riempimenti sotto a testo bianco, contrasto >= 4.5:1 */
+  --primary-fill: #7a5fb8;
+  --danger-fill: #a85c4a;
+  --success-fill: #58734f;
 }
 
 /* Tema chiaro — stessa identità (viola, oro, avorio), per chi lo preferisce di giorno. */
@@ -24,14 +28,17 @@
   --subtle: #f2edf9;
   --border: #e4daf0;
   --ink: #362d4a;
-  --ink-soft: #867ca0;
+  --ink-soft: #6d6288;
   --heading: #4a3a73; /* viola profondo */
-  --primary: #8e72c7; /* viola principale */
+  --primary: #7559b0; /* viola principale, scurito per il testo piccolo (>= 4.5:1) */
   --primary-dark: #4a3a73;
   --gold: #d6b36a;
   --gold-text: #866519; /* l'oro chiaro su avorio/lavanda è ~1.6:1: qui serve un oro più profondo (~4.5:1) */
-  --success: #7c9473;
-  --danger: #a85c4a;
+  --success: #56704d;
+  --danger: #9a4f3e;
+  --primary-fill: #7559b0;
+  --danger-fill: #a85c4a;
+  --success-fill: #58734f;
 }
 
 @theme inline {
@@ -193,13 +200,19 @@ body {
   }
 }
 
+/* Sempre visibile, anche sul telefono: chi è già iscritto entra da qui. */
 .cover-nav-login {
-  display: none;
+  display: inline-flex;
+  align-items: center;
   color: var(--gold-text);
 }
-@media (min-width: 900px) {
+@media (max-width: 899px) {
   .cover-nav-login {
-    display: inline-flex;
+    min-height: 44px;
+    font-weight: 600;
+  }
+  .cover-header-actions {
+    gap: 12px;
   }
 }
 
@@ -360,6 +373,20 @@ body {
 .cover-btn:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.cover-hero-note {
+  margin-top: 16px;
+  max-width: 36ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+.cover-hero-note a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* ---- carte ---- */
@@ -1428,5 +1455,69 @@ input[type="time"]::-webkit-date-and-time-value {
   .hover-reveal {
     min-width: 24px;
     min-height: 24px;
+  }
+}
+
+/* Telefoni e tablet: campi a 16px, altrimenti Safari ingrandisce la pagina
+   quando se ne tocca uno. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Chi naviga da tastiera deve vedere dove si trova. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="link"]:focus-visible {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 2px;
+}
+
+/* Spazio per la barra di navigazione fissa del telefono (BottomNav). */
+:root {
+  --bottom-nav-space: 0px;
+}
+@media (max-width: 767px) {
+  body:has(.bottom-nav) {
+    --bottom-nav-space: calc(64px + env(safe-area-inset-bottom));
+  }
+  /* L'editor delle sequenze ha già la sua barra in basso: le due non convivono. */
+  body.hide-bottom-nav {
+    --bottom-nav-space: 0px;
+  }
+  body.hide-bottom-nav .bottom-nav {
+    display: none;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.app-toast {
+  animation: toast-in 0.2s ease;
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.skeleton {
+  background: var(--subtle);
+  border-radius: 10px;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-toast,
+  .skeleton {
+    animation: none;
   }
 }

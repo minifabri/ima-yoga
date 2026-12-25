@@ -55,7 +55,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
               <button
                 type="submit"
                 className="px-4 py-2 rounded-lg text-sm font-semibold text-white"
-                style={{ background: "var(--primary)" }}
+                style={{ background: "var(--primary-fill)" }}
               >
                 Diventa admin
               </button>

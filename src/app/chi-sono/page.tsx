@@ -35,8 +35,8 @@ export default function ChiSonoPage() {
             movimento.
           </p>
           <p className="cover-overlay-paragraph">
-            Le mie lezioni si ispirano al Vinyasa Flow. Costruisco ogni sequenza intorno a un’intenzione e spesso torno
-            sulla stessa asana per più lezioni. Una posizione offre molte cose da studiare. Possiamo cambiare un
+            Le mie classi si ispirano al Vinyasa Flow. Costruisco ogni sequenza intorno a un’intenzione e spesso torno
+            sulla stessa asana per più classi. Una posizione offre molte cose da studiare. Possiamo cambiare un
             appoggio, lavorare sulla mobilità o soffermarci su una transizione. Il respiro mi accompagna anche nei
             passaggi più intensi e mi aiuta a osservare come cambia il movimento sotto sforzo.
           </p>

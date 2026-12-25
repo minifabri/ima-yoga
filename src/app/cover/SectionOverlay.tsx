@@ -6,7 +6,7 @@ import { X, MessageCircle, Mail } from "lucide-react";
 import { InstagramIcon } from "./InstagramIcon";
 import { ClassList } from "./ClassList";
 import type { CardSection, CoverEvent, CoverSequence } from "./data";
-import { CONTACT } from "./data";
+import { CONTACT, getSection } from "./data";
 import { ContactForm } from "./ContactForm";
 import { SectionCard } from "./SectionCard";
 import { CoverEvents } from "./CoverEvents";
@@ -21,6 +21,7 @@ export function SectionOverlay({
   sequences,
   phase,
   onClose,
+  onOpenSection,
   onHome,
   homeHref,
 }: {
@@ -29,6 +30,7 @@ export function SectionOverlay({
   sequences: CoverSequence[];
   phase: "open" | "closing";
   onClose: () => void;
+  onOpenSection: (id: string) => void;
   onHome: () => void;
   homeHref: string;
 }) {
@@ -132,7 +134,11 @@ export function SectionOverlay({
             )}
 
             {section.id !== "contatti" &&
-              (isInternal(section.cta.href) ? (
+              (section.cta.href.startsWith("#") && getSection(section.cta.href.slice(1)) ? (
+                <button type="button" className="cover-btn" onClick={() => onOpenSection(section.cta.href.slice(1))}>
+                  {section.cta.label}
+                </button>
+              ) : isInternal(section.cta.href) ? (
                 <Link href={section.cta.href} className="cover-btn">
                   {section.cta.label}
                 </Link>

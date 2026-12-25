@@ -209,7 +209,7 @@ export const PoseImageUploader = forwardRef<
   return (
     <div className="p-3 rounded-lg" style={{ border: `1px dashed ${COLORS.border}` }}>
       <div className="flex items-center justify-between gap-2 mb-1">
-        <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft }}>{editingExisting ? "Modifica inquadratura" : "Carica immagine"}</div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft }}>{editingExisting ? "Modifica inquadratura" : "Carica immagine"}</div>
         <button
           onClick={() => fileInputRef.current?.click()}
           type="button"
@@ -231,7 +231,7 @@ export const PoseImageUploader = forwardRef<
         />
       </div>
       {!sourceImg && (
-        <div style={{ fontSize: 10.5, color: COLORS.inkSoft }}>
+        <div style={{ fontSize: 12, color: COLORS.inkSoft }}>
           Immagine quadrata, idealmente 1024×1024. Vengono salvate una miniatura per gli elenchi e una versione grande per il dettaglio, con il watermark «ima yoga» applicato in automatico.
         </div>
       )}
@@ -249,7 +249,7 @@ export const PoseImageUploader = forwardRef<
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
             />
-            <span style={{ fontSize: 10, color: COLORS.inkSoft }}>Trascina per spostare la figura</span>
+            <span style={{ fontSize: 11, color: COLORS.inkSoft }}>Trascina per spostare la figura</span>
           </div>
           <div className="flex-1 flex flex-col gap-2" style={{ minWidth: 170 }}>
             <label className="flex flex-col gap-0.5">
@@ -294,7 +294,7 @@ export const PoseImageUploader = forwardRef<
                 onClick={handleConfirm}
                 disabled={uploading}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
-                style={{ background: COLORS.primary, opacity: uploading ? 0.7 : 1 }}
+                style={{ background: COLORS.primaryFill, opacity: uploading ? 0.7 : 1 }}
               >
                 {uploading ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
                 {uploading ? "Caricamento…" : "Usa questa immagine"}
@@ -306,7 +306,7 @@ export const PoseImageUploader = forwardRef<
           </div>
         </div>
       )}
-      {error && <div style={{ fontSize: 11.5, color: COLORS.danger, marginTop: 6 }}>{error}</div>}
+      {error && <div style={{ fontSize: 12, color: COLORS.danger, marginTop: 6 }}>{error}</div>}
     </div>
   );
 });

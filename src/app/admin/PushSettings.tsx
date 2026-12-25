@@ -17,7 +17,7 @@ const ACTIONS = {
 
 const DESCRIPTION: Record<Audience, string> = {
   admin:
-    "Iscrizioni, disdette, richieste di lezione individuale e gli altri avvisi della campanella arrivano anche come notifica sul telefono. Va attivato su ogni dispositivo.",
+    "Iscrizioni, disdette, richieste di classe individuale e gli altri avvisi della campanella arrivano anche come notifica sul telefono. Va attivato su ogni dispositivo.",
   client:
     "Gli avvisi della campanella — un posto che si libera, una nuova sequenza, un sondaggio — arrivano anche come notifica sul telefono. Va attivato su ogni dispositivo.",
 };
@@ -210,7 +210,7 @@ export function PushSettings({ audience = "admin" }: { audience?: Audience }) {
               </button>
             )}
           </div>
-          <div style={{ fontSize: 11.5, color: COLORS.inkSoft }} className="mt-1.5">
+          <div style={{ fontSize: 12, color: COLORS.inkSoft }} className="mt-1.5">
             {message ?? DESCRIPTION[audience]}
           </div>
         </>

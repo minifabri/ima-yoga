@@ -68,6 +68,9 @@ export function Header({
 
       {menuOpen && (
         <div className="cover-mobile-menu" role="dialog" aria-modal="true" aria-label="Menu">
+          <Link href={access.href} className="cover-mobile-link" style={{ fontWeight: 600, color: "var(--gold-text)" }}>
+            {access.label}
+          </Link>
           {NAV_LINKS.map((link) =>
             link.kind === "section" ? (
               <button

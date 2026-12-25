@@ -16,6 +16,11 @@ export const COLORS = {
   goldText: "var(--gold-text)",
   success: "var(--success)",
   danger: "var(--danger)",
+  // Riempimenti pieni sotto a testo bianco (pulsanti, contatori): più scuri dei
+  // rispettivi colori da testo, così il bianco si legge in entrambi i temi (>= 4.5:1).
+  primaryFill: "var(--primary-fill)",
+  dangerFill: "var(--danger-fill)",
+  successFill: "var(--success-fill)",
 };
 
 // Applica una trasparenza a un colore (funziona sia con gli hex delle tipologie

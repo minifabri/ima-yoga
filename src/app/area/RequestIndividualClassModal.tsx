@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Check, X } from "lucide-react";
+import { Calendar, Check } from "lucide-react";
 import { COLORS, withAlpha } from "@/app/admin/colors";
+import { CloseButton, Modal } from "@/app/admin/ui";
 import { isPastClass } from "./helpers";
 import type { AvailableIndividualSlot } from "./types";
 
@@ -49,20 +50,10 @@ export function RequestIndividualClassModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 flex items-center justify-center p-4"
-      style={{ background: "rgba(74,58,115,0.35)", zIndex: 50 }}
-      onMouseDown={(e) => e.target === e.currentTarget && !pending && onClose()}
-    >
-      <div
-        className="w-full overflow-hidden"
-        style={{ maxWidth: 420, background: COLORS.card, borderRadius: 18, boxShadow: "0 16px 44px rgba(74,58,115,0.16)", maxHeight: "88dvh", display: "flex", flexDirection: "column" }}
-      >
+    <Modal onClose={() => !pending && onClose()} width={420} label="Richiedi una classe individuale">
         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: `1px solid ${COLORS.border}` }}>
-          <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>Richiedi una lezione individuale</div>
-          <button onClick={onClose} disabled={pending} className="flex items-center justify-center disabled:opacity-60" style={{ width: 36, height: 36 }}>
-            <X size={18} />
-          </button>
+          <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>Richiedi una classe individuale</div>
+          <CloseButton onClick={() => !pending && onClose()} />
         </div>
 
         <div className="p-5 overflow-y-auto" style={{ flex: 1 }}>
@@ -95,7 +86,7 @@ export function RequestIndividualClassModal({
                   >
                     <span
                       className="flex items-center justify-center rounded-md flex-shrink-0"
-                      style={{ width: 20, height: 20, border: `1.5px solid ${isSelected ? COLORS.primary : COLORS.inkSoft}`, background: isSelected ? COLORS.primary : "transparent" }}
+                      style={{ width: 20, height: 20, border: `1.5px solid ${isSelected ? COLORS.primary : COLORS.inkSoft}`, background: isSelected ? COLORS.primaryFill : "transparent" }}
                     >
                       {isSelected && <Check size={13} color="#fff" />}
                     </span>
@@ -115,12 +106,12 @@ export function RequestIndividualClassModal({
 
           {upcoming.length > 0 && (
             <label className="block">
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Nota (facoltativa)</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Nota (facoltativa)</div>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 rows={3}
-                placeholder="Per esempio cosa vorresti lavorare in questa lezione"
+                placeholder="Per esempio cosa vorresti lavorare in questa classe"
                 style={{
                   width: "100%",
                   border: `1px solid ${COLORS.border}`,
@@ -146,13 +137,12 @@ export function RequestIndividualClassModal({
               onClick={handleSubmit}
               disabled={selected.size === 0 || pending}
               className="px-3.5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-              style={{ background: COLORS.primary }}
+              style={{ background: COLORS.primaryFill }}
             >
               {pending ? "Invio…" : "Invia richiesta"}
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

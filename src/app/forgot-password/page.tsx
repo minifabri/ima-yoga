@@ -27,7 +27,7 @@ export default function ForgotPasswordPage() {
         ) : (
           <form action={formAction} className="flex flex-col gap-3">
             <label className="block">
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 4 }}>Email</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 4 }}>Email</div>
               <input
                 type="email"
                 name="email"
@@ -56,7 +56,7 @@ export default function ForgotPasswordPage() {
               type="submit"
               disabled={pending}
               className="mt-1 py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-              style={{ background: "var(--primary)" }}
+              style={{ background: "var(--primary-fill)" }}
             >
               {pending ? "Invio…" : "Invia istruzioni"}
             </button>

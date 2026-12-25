@@ -35,13 +35,13 @@ function GoogleIcon() {
   );
 }
 
-function GoogleForm({ label, disabled }: { label: string; disabled?: boolean }) {
+function GoogleForm({ label, onSubmit }: { label: string; onSubmit?: (e: React.FormEvent) => void }) {
   const searchParams = useSearchParams();
   const next = searchParams.get("next");
   return (
-    <form action={signInWithGoogle}>
+    <form action={signInWithGoogle} onSubmit={onSubmit}>
       {next && <input type="hidden" name="next" value={next} />}
-      <button type="submit" disabled={disabled} className="py-2.5 rounded-lg text-sm font-semibold disabled:opacity-60" style={buttonStyle}>
+      <button type="submit" className="py-2.5 rounded-lg text-sm font-semibold disabled:opacity-60" style={buttonStyle}>
         <GoogleIcon />
         {label}
       </button>
@@ -49,7 +49,7 @@ function GoogleForm({ label, disabled }: { label: string; disabled?: boolean }) 
   );
 }
 
-export function GoogleSignInButton({ label, disabled }: { label: string; disabled?: boolean }) {
+export function GoogleSignInButton({ label, onSubmit }: { label: string; onSubmit?: (e: React.FormEvent) => void }) {
   return (
     <Suspense
       fallback={
@@ -59,7 +59,7 @@ export function GoogleSignInButton({ label, disabled }: { label: string; disable
         </button>
       }
     >
-      <GoogleForm label={label} disabled={disabled} />
+      <GoogleForm label={label} onSubmit={onSubmit} />
     </Suspense>
   );
 }

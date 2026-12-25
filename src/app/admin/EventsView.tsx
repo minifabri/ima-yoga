@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Plus, Users, Pencil, Eye, EyeOff, ExternalLink, Ticket, AlertCircle, Bell, Check, Lock, LockOpen, Ban, Undo2, Archive, ArchiveRestore, Calculator, ArrowLeft, UserRound } from "lucide-react";
+import { Plus, Users, Pencil, Eye, EyeOff, ExternalLink, Ticket, Bell, Lock, LockOpen, Ban, Undo2, Archive, ArchiveRestore, Calculator, ArrowLeft, UserRound } from "lucide-react";
+import { useAdmin } from "./AdminShell";
 import { COLORS, withAlpha } from "./colors";
 import { EventFormModal } from "./EventFormModal";
 import { EventBookingsPanel } from "./EventBookingsPanel";
@@ -12,6 +13,8 @@ import { EventBudgetCalculator, computeTotals } from "./EventBudgetCalculator";
 import { deleteEvent, fetchEventBookings, fetchEventBudgets, fetchEvents, saveEvent, setEventArchived, setEventBookingsOpen, setEventCancellationDisabled } from "./data";
 import { notifyEventChanged, notifyEventReminder } from "./actions";
 import { formatLune, formatLuneRounded, isPastClass } from "./utils";
+import { ActionMenu, ConfirmDialog, type ActionItem } from "./ui";
+import { formatDateLong, formatDateShort } from "@/lib/dates";
 import { diffEventSchedule, type EventChange, type EventSchedule } from "@/lib/eventChange";
 import type { ClientItem, EventBudget, EventItem } from "./types";
 
@@ -27,13 +30,9 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
   const [bookingsFor, setBookingsFor] = useState<EventItem | null>(null);
   const [budgetFor, setBudgetFor] = useState<EventItem | null>(null);
   const [reminderFor, setReminderFor] = useState<EventItem | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [changeNotice, setChangeNotice] = useState<ChangeNotice | null>(null);
-  const [toast, setToast] = useState("");
-
-  function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(""), 2600);
-  }
+  const { showToast } = useAdmin();
 
   useEffect(() => {
     fetchEvents(supabase)
@@ -73,8 +72,12 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
   }
 
   function handleDelete(id: string) {
+    const prev = events.find((e) => e.id === id);
     setEvents((cur) => cur.filter((e) => e.id !== id));
-    deleteEvent(supabase, id).catch(() => showToast("Eliminazione non riuscita."));
+    deleteEvent(supabase, id).catch(() => {
+      if (prev) setEvents((cur) => [...cur, prev]);
+      showToast("Eliminazione non riuscita.");
+    });
   }
 
   function toggleBookingsOpen(ev: EventItem) {
@@ -106,6 +109,29 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
       });
   }
 
+  // Azioni meno frequenti, nel menu "…" con il nome scritto: con le sole icone
+  // non si capiva cosa facessero, e sul telefono uscivano dallo schermo.
+  function actionsFor(ev: EventItem): ActionItem[] {
+    const items: ActionItem[] = [];
+    if (!ev.archived) {
+      items.push(
+        { label: ev.bookingsOpen ? "Chiudi le iscrizioni" : "Riapri le iscrizioni", icon: ev.bookingsOpen ? Lock : LockOpen, onClick: () => toggleBookingsOpen(ev) },
+        {
+          label: ev.cancellationDisabled ? "Consenti di disdire dall'app" : "Impedisci di disdire dall'app",
+          icon: ev.cancellationDisabled ? Undo2 : Ban,
+          onClick: () => toggleCancellationDisabled(ev),
+        },
+        { label: "Apri la pagina pubblica", icon: ExternalLink, href: `/eventi/${ev.slug}` }
+      );
+    }
+    items.push({ label: "Calcola i conti", icon: Calculator, onClick: () => setBudgetFor(ev) });
+    if (!ev.archived && ev.published && ev.bookingsOpen) {
+      items.push({ label: "Invia un promemoria", icon: Bell, onClick: () => setReminderFor(ev) });
+    }
+    items.push({ label: ev.archived ? "Riattiva l'evento" : "Archivia l'evento", icon: ev.archived ? ArchiveRestore : Archive, onClick: () => toggleArchived(ev) });
+    return items;
+  }
+
   const sorted = [...events].sort((a, b) => {
     if (a.archived !== b.archived) return a.archived ? 1 : -1;
     return (b.date + b.time).localeCompare(a.date + a.time);
@@ -118,9 +144,9 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
           <ArrowLeft size={15} /> Torna agli eventi
         </button>
         <div className="mb-4">
-          <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 600, color: COLORS.heading }}>Conti — {budgetFor.name}</div>
+          <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 600, color: COLORS.heading }}>Conti di {budgetFor.name}</div>
           <div style={{ fontSize: 12, color: COLORS.inkSoft }}>
-            {budgetFor.date} · {budgetFor.time}
+            {formatDateLong(budgetFor.date)}, {budgetFor.time}
           </div>
         </div>
         <EventBudgetCalculator
@@ -144,18 +170,11 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
         <button
           onClick={() => setModal({ mode: "new" })}
           className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white"
-          style={{ background: COLORS.primary }}
+          style={{ background: COLORS.primaryFill }}
         >
           <Plus size={15} /> Nuovo evento
         </button>
       </div>
-
-      {toast && (
-        <div className="mb-4 flex items-center gap-2 text-sm rounded-lg px-3 py-2" style={{ background: COLORS.subtle, color: COLORS.primaryDark }}>
-          {toast.includes("riuscit") || toast.includes("Errore") ? <AlertCircle size={15} color={COLORS.danger} /> : <Check size={15} />}
-          {toast}
-        </div>
-      )}
 
       {loading ? (
         <div style={{ fontSize: 13, color: COLORS.inkSoft }}>Caricamento…</div>
@@ -170,7 +189,7 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
             <div
               key={ev.id}
               className="flex items-center gap-3 p-3.5 rounded-xl flex-wrap"
-              style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, opacity: ev.archived ? 0.6 : 1 }}
+              style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}
             >
               <div
                 className="flex items-center justify-center rounded-lg flex-shrink-0 overflow-hidden"
@@ -190,7 +209,7 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
                   {ev.archived ? (
                     <span
                       className="inline-flex items-center rounded-full"
-                      style={{ fontSize: 10, fontWeight: 700, color: COLORS.inkSoft, background: COLORS.subtle, padding: "1px 7px" }}
+                      style={{ fontSize: 11, fontWeight: 700, color: COLORS.inkSoft, background: COLORS.subtle, padding: "1px 7px" }}
                     >
                       Archiviato
                     </span>
@@ -203,7 +222,7 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
                         <span
                           title="Visibile solo agli iscritti — non compare in copertina"
                           className="inline-flex items-center gap-1 rounded-full"
-                          style={{ fontSize: 10, fontWeight: 700, color: COLORS.primaryDark, background: COLORS.subtle, padding: "1px 7px" }}
+                          style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaryDark, background: COLORS.subtle, padding: "1px 7px" }}
                         >
                           <UserRound size={10} /> Solo iscritti
                         </span>
@@ -216,9 +235,14 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
                   )}
                 </div>
                 <div style={{ fontSize: 12, color: COLORS.inkSoft }}>
-                  {ev.date} · {ev.time}
+                  {formatDateShort(ev.date)}, {ev.time}
                   {ev.location ? ` · ${ev.location}` : ""} · {formatLune(ev.price)} {ev.capacity > 0 ? `· ${ev.capacity} posti` : "· posti illimitati"}
                 </div>
+                {!ev.archived && (!ev.bookingsOpen || ev.cancellationDisabled) && (
+                  <div className="mt-0.5" style={{ fontSize: 12.5, fontWeight: 600, color: COLORS.goldText }}>
+                    {[!ev.bookingsOpen && "Iscrizioni chiuse", ev.cancellationDisabled && "Disdetta dall'app bloccata"].filter(Boolean).join(" · ")}
+                  </div>
+                )}
                 {budgetByEventId[ev.id] &&
                   (() => {
                     const b = budgetByEventId[ev.id];
@@ -231,95 +255,22 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
                   })()}
               </div>
 
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                {!ev.archived && (
-                  <>
-                    <button
-                      onClick={() => toggleBookingsOpen(ev)}
-                      title={ev.bookingsOpen ? "Iscrizioni aperte — clicca per chiudere" : "Iscrizioni chiuse — clicca per riaprire"}
-                      className="flex items-center justify-center rounded-lg"
-                      style={{
-                        width: 34,
-                        height: 34,
-                        border: `1px solid ${withAlpha(ev.bookingsOpen ? COLORS.success : COLORS.danger, 33)}`,
-                        color: ev.bookingsOpen ? COLORS.success : COLORS.danger,
-                        background: withAlpha(ev.bookingsOpen ? COLORS.success : COLORS.danger, 8),
-                      }}
-                    >
-                      {ev.bookingsOpen ? <LockOpen size={14} /> : <Lock size={14} />}
-                    </button>
-                    <button
-                      onClick={() => toggleCancellationDisabled(ev)}
-                      title={
-                        ev.cancellationDisabled
-                          ? "Cancellazione disabilitata — clicca per riconsentirla a chi ha prenotato"
-                          : "Cancellazione consentita — clicca per impedire a chi ha prenotato di cancellare da solo"
-                      }
-                      className="flex items-center justify-center rounded-lg"
-                      style={{
-                        width: 34,
-                        height: 34,
-                        border: `1px solid ${withAlpha(ev.cancellationDisabled ? COLORS.danger : COLORS.border, 33)}`,
-                        color: ev.cancellationDisabled ? COLORS.danger : COLORS.inkSoft,
-                        background: ev.cancellationDisabled ? withAlpha(COLORS.danger, 8) : "transparent",
-                      }}
-                    >
-                      {ev.cancellationDisabled ? <Ban size={14} /> : <Undo2 size={14} />}
-                    </button>
-                    <a
-                      href={`/eventi/${ev.slug}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title="Apri pagina pubblica"
-                      className="flex items-center justify-center rounded-lg"
-                      style={{ width: 34, height: 34, border: `1px solid ${COLORS.border}`, color: COLORS.primaryDark }}
-                    >
-                      <ExternalLink size={14} />
-                    </a>
-                  </>
-                )}
-                <button
-                  onClick={() => setBudgetFor(ev)}
-                  title="Calcola conti (incassi, spese, pareggio)"
-                  className="flex items-center justify-center rounded-lg"
-                  style={{ width: 34, height: 34, border: `1px solid ${COLORS.border}` }}
-                >
-                  <Calculator size={14} />
-                </button>
+              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
                 <button
                   onClick={() => setBookingsFor(ev)}
-                  title="Prenotazioni e pagamenti"
-                  className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold"
-                  style={{ border: `1px solid ${withAlpha(COLORS.primary, 33)}`, color: COLORS.primaryDark }}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 rounded-lg text-sm font-semibold"
+                  style={{ minHeight: 40, border: `1px solid ${withAlpha(COLORS.primary, 45)}`, color: COLORS.primaryDark }}
                 >
-                  <Users size={14} /> Prenotazioni
-                </button>
-                {!ev.archived && ev.published && ev.bookingsOpen && (
-                  <button
-                    onClick={() => setReminderFor(ev)}
-                    title="Invia promemoria a chi non si è ancora prenotato"
-                    className="flex items-center justify-center rounded-lg"
-                    style={{ width: 34, height: 34, border: `1px solid ${COLORS.border}`, color: COLORS.goldText }}
-                  >
-                    <Bell size={14} />
-                  </button>
-                )}
-                <button
-                  onClick={() => toggleArchived(ev)}
-                  title={ev.archived ? "Riattiva evento" : "Archivia evento (resta lo storico, sparisce dalla pagina pubblica)"}
-                  className="flex items-center justify-center rounded-lg"
-                  style={{ width: 34, height: 34, border: `1px solid ${COLORS.border}` }}
-                >
-                  {ev.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                  <Users size={15} /> Prenotazioni
                 </button>
                 <button
                   onClick={() => setModal({ mode: "edit", event: ev })}
-                  title="Modifica"
-                  className="flex items-center justify-center rounded-lg"
-                  style={{ width: 34, height: 34, border: `1px solid ${COLORS.border}` }}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 rounded-lg text-sm font-semibold"
+                  style={{ minHeight: 40, border: `1px solid ${COLORS.border}` }}
                 >
-                  <Pencil size={14} />
+                  <Pencil size={15} /> Modifica
                 </button>
+                <ActionMenu items={actionsFor(ev)} label={`Altre azioni per ${ev.name}`} />
               </div>
             </div>
           ))}
@@ -334,11 +285,23 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
             await handleSave(event);
             setModal(null);
           }}
-          onDelete={(id) => {
-            handleDelete(id);
+          onDelete={setConfirmDelete}
+        />
+      )}
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title="Eliminare questo evento?"
+          confirmLabel="Elimina"
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={() => {
+            handleDelete(confirmDelete);
+            setConfirmDelete(null);
             setModal(null);
           }}
-        />
+        >
+          L&apos;azione non può essere annullata e anche le prenotazioni andranno perse. Se vuoi solo nasconderlo, archivialo.
+        </ConfirmDialog>
       )}
 
       {bookingsFor && <EventBookingsPanel event={bookingsFor} onClose={() => setBookingsFor(null)} />}
@@ -357,7 +320,7 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
           onClose={() => setChangeNotice(null)}
           onConfirm={async () => {
             const res = await notifyEventChanged(changeNotice.event.id, changeNotice.change);
-            if (res.ok) showToast(`Avviso inviato a ${res.recipients ?? 0} — notifiche sul telefono: ${res.pushed ?? 0}.`);
+            if (res.ok) showToast(`Avviso inviato a ${res.recipients ?? 0} persone, ${res.pushed ?? 0} notifiche sul telefono.`);
             return res;
           }}
         />
@@ -370,7 +333,7 @@ export function EventsView({ supabase, clients }: { supabase: SupabaseClient; cl
           onClose={() => setReminderFor(null)}
           onSend={async (clientIds) => {
             const res = await notifyEventReminder(reminderFor.id, reminderFor.slug, reminderFor.name, { clientIds });
-            if (res.ok) showToast(`Promemoria inviato — email: ${res.emailsSent ?? 0}.`);
+            if (res.ok) showToast(`Promemoria inviato, ${res.emailsSent ?? 0} email.`);
             else showToast(res.error || "Promemoria non riuscito.");
             return res;
           }}

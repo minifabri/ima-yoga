@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, UserPlus, User, ClipboardPaste, LayoutGrid, List, Lock, EyeOff, GripVertical, CalendarClock, Download, Gift, Music } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, UserPlus, User, ClipboardPaste, LayoutGrid, List, Lock, Eye, EyeOff, GripVertical, CalendarClock, Download, Gift, Music } from "lucide-react";
 import { IconButton, CapacityBar } from "./ui";
 import { COLORS, withAlpha } from "./colors";
 import { WEEKDAYS, MONTHS, dateKey, isSameDay, getCalendarDays, isPastClass } from "./utils";
@@ -88,6 +88,9 @@ export function CalendarView({
   onPasteClass,
   onGoToNextClass,
   onOpenEvents,
+  onOpenDay,
+  draftCount = 0,
+  onPublishDrafts,
 }: {
   viewDate: Date;
   setViewDate: (d: Date) => void;
@@ -104,6 +107,10 @@ export function CalendarView({
   onPasteClass: (dateStr: string) => void;
   onGoToNextClass: () => void;
   onOpenEvents?: () => void;
+  // Telefono: tocco sul giorno, apre l'elenco delle classi con i pulsanti per aggiungere.
+  onOpenDay: (date: Date) => void;
+  draftCount?: number;
+  onPublishDrafts?: () => void;
 }) {
   const days = getCalendarDays(viewDate).filter((d) => d.getDay() !== 0 && d.getDay() !== 6);
   const weekdayLabels = WEEKDAYS.slice(0, 5);
@@ -115,6 +122,15 @@ export function CalendarView({
 
   function shiftMonth(delta: number) {
     setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + delta, 1));
+  }
+
+  // "Aggiungi" senza aver scelto un giorno: oggi, o il primo giorno utile del
+  // mese aperto; mai sabato e domenica, quando non ci sono classi.
+  function defaultAddDay(): Date {
+    const sameMonth = viewDate.getMonth() === today.getMonth() && viewDate.getFullYear() === today.getFullYear();
+    const d = sameMonth ? new Date(today) : new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+    while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+    return d;
   }
 
   const listDays = days.filter((d) => (classesByDay[dateKey(d)] || []).length > 0);
@@ -164,22 +180,23 @@ export function CalendarView({
         <div className="flex items-center gap-1">
           <button
             onClick={() => setViewDate(new Date())}
-            className="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium"
-            style={{ border: `1px solid ${COLORS.border}` }}
+            className="px-3 rounded-lg text-sm font-medium"
+            style={{ minHeight: 40, border: `1px solid ${COLORS.border}` }}
           >
             Oggi
           </button>
           <button
             onClick={onGoToNextClass}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium mr-1"
-            style={{ border: `1px solid ${COLORS.border}` }}
+            aria-label="Vai alla prossima classe"
+            className="flex items-center justify-center gap-1 px-3 rounded-lg text-sm font-medium"
+            style={{ minHeight: 40, border: `1px solid ${COLORS.border}` }}
           >
-            <CalendarClock size={13} /> <span className="hidden sm:inline">Prossima lezione</span>
+            <CalendarClock size={13} /> <span className="hidden sm:inline">Prossima classe</span>
           </button>
-          <IconButton onClick={() => shiftMonth(-1)} style={{ border: `1px solid ${COLORS.border}` }}>
+          <IconButton title="Mese precedente" onClick={() => shiftMonth(-1)} style={{ border: `1px solid ${COLORS.border}` }}>
             <ChevronLeft size={17} />
           </IconButton>
-          <IconButton onClick={() => shiftMonth(1)} style={{ border: `1px solid ${COLORS.border}` }}>
+          <IconButton title="Mese successivo" onClick={() => shiftMonth(1)} style={{ border: `1px solid ${COLORS.border}` }}>
             <ChevronRight size={17} />
           </IconButton>
         </div>
@@ -189,15 +206,17 @@ export function CalendarView({
         <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${COLORS.border}` }}>
           <button
             onClick={() => setMode("grid")}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium"
-            style={{ background: mode === "grid" ? COLORS.primary : "transparent", color: mode === "grid" ? "#fff" : COLORS.ink }}
+            aria-pressed={mode === "grid"}
+            className="flex items-center gap-1.5 px-3 text-sm font-medium"
+            style={{ minHeight: 40, background: mode === "grid" ? COLORS.primaryFill : "transparent", color: mode === "grid" ? "#fff" : COLORS.ink }}
           >
             <LayoutGrid size={13} /> Calendario
           </button>
           <button
             onClick={() => setMode("list")}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium"
-            style={{ background: mode === "list" ? COLORS.primary : "transparent", color: mode === "list" ? "#fff" : COLORS.ink }}
+            aria-pressed={mode === "list"}
+            className="flex items-center gap-1.5 px-3 text-sm font-medium"
+            style={{ minHeight: 40, background: mode === "list" ? COLORS.primaryFill : "transparent", color: mode === "list" ? "#fff" : COLORS.ink }}
           >
             <List size={13} /> Elenco
           </button>
@@ -206,29 +225,28 @@ export function CalendarView({
           <button
             onClick={downloadMonth}
             title="Scarica tutte le classi del mese come file .ics"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium"
-            style={{ border: `1px solid ${COLORS.border}`, color: COLORS.primaryDark }}
+            aria-label="Scarica tutte le classi del mese"
+            className="flex items-center gap-1.5 px-3 rounded-lg text-sm font-medium"
+            style={{ minHeight: 40, border: `1px solid ${COLORS.border}`, color: COLORS.primaryDark }}
           >
             <Download size={13} /> <span className="hidden sm:inline">Scarica mese</span>
           </button>
-          {mode === "list" && (
-            <>
-              <button
-                onClick={() => onAddPersonalClass(new Date())}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
-                style={{ border: `1px solid ${COLORS.primary}`, color: COLORS.primaryDark }}
-              >
-                <UserPlus size={13} /> Individuale
-              </button>
-              <button
-                onClick={() => onAddClass(new Date())}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
-                style={{ background: COLORS.primary }}
-              >
-                <Plus size={13} /> Nuova classe
-              </button>
-            </>
+          {draftCount > 0 && (
+            <button
+              onClick={onPublishDrafts}
+              className="flex items-center gap-1.5 px-3 rounded-lg text-sm font-semibold"
+              style={{ minHeight: 40, border: `1px solid ${COLORS.goldText}`, color: COLORS.goldText }}
+            >
+              <Eye size={15} /> Pubblica {draftCount === 1 ? "1 bozza" : `${draftCount} bozze`}
+            </button>
           )}
+          <button
+            onClick={() => onOpenDay(defaultAddDay())}
+            className="flex items-center gap-1.5 px-3 rounded-lg text-sm font-semibold text-white"
+            style={{ minHeight: 40, background: COLORS.primaryFill }}
+          >
+            <Plus size={15} /> Aggiungi
+          </button>
         </div>
       </div>
 
@@ -279,56 +297,32 @@ export function CalendarView({
                     if (id) onMoveClass(id, key);
                   }}
                 >
-                  {/* Mobile: card minimale */}
+                  {/* Telefono: tocco sul giorno per vedere e aggiungere, sulla classe per aprirla */}
                   <div className="sm:hidden flex flex-col flex-1">
-                    <div className="flex items-center justify-between mb-1">
+                    <button
+                      type="button"
+                      disabled={!inMonth}
+                      onClick={() => onOpenDay(d)}
+                      aria-label={`${d.getDate()} ${MONTHS[d.getMonth()]}, vedi e aggiungi classi`}
+                      className="flex items-center justify-between w-full"
+                      style={{ minHeight: dayClasses.length > 0 ? 32 : 60, alignItems: dayClasses.length > 0 ? "center" : "flex-start", color: COLORS.inkSoft }}
+                    >
                       <span
+                        className="flex items-center justify-center"
                         style={{
-                          fontSize: 10.5,
+                          fontSize: 13,
                           fontWeight: isToday ? 700 : 500,
                           color: isToday ? "#fff" : COLORS.ink,
-                          background: isToday ? COLORS.primary : "transparent",
-                          width: 17,
-                          height: 17,
+                          background: isToday ? COLORS.primaryFill : "transparent",
+                          width: 24,
+                          height: 24,
                           borderRadius: 999,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
                         }}
                       >
                         {d.getDate()}
                       </span>
-                      {inMonth && (
-                        <div className="flex items-center gap-0.5">
-                          {clipboard && (
-                            <button
-                              onClick={() => onPasteClass(key)}
-                              className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
-                              style={{ width: 16, height: 16, borderRadius: 5, background: COLORS.subtle, color: COLORS.primaryDark }}
-                              title="Incolla la classe copiata"
-                            >
-                              <ClipboardPaste size={10} />
-                            </button>
-                          )}
-                          <button
-                            onClick={() => onAddClass(d)}
-                            className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
-                            style={{ width: 16, height: 16, borderRadius: 5, background: COLORS.subtle, color: COLORS.primaryDark }}
-                            title="Aggiungi classe"
-                          >
-                            <Plus size={11} />
-                          </button>
-                          <button
-                            onClick={() => onAddPersonalClass(d)}
-                            className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
-                            style={{ width: 16, height: 16, borderRadius: 5, background: COLORS.subtle, color: COLORS.primaryDark }}
-                            title="Aggiungi lezione individuale"
-                          >
-                            <UserPlus size={10} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                      {inMonth && <Plus size={13} style={{ margin: "5px 2px 0 0" }} />}
+                    </button>
 
                     <div className="flex flex-col gap-0.5">
                       {dayClasses.map((c) => {
@@ -351,7 +345,7 @@ export function CalendarView({
                             className="flex flex-col items-center justify-center w-full"
                             style={{
                               cursor: "grab",
-                              minHeight: 26,
+                              minHeight: 44,
                               padding: "3px 2px",
                               borderRadius: 5,
                               background: withAlpha(color, past ? 6 : 12),
@@ -361,18 +355,18 @@ export function CalendarView({
                             }}
                             title={`${c.time || "—"}${c.published ? "" : " · Bozza"}${c.isIndividual ? ` · ${classTitle(true, null, typeById)}${assigned ? ` · ${assigned.name}` : " · Slot libero"}` : ""} · Trascina per spostare in un altro giorno`}
                           >
-                            <span className="flex items-center gap-0.5" style={{ fontSize: 9.5, fontWeight: 800, color: COLORS.ink, letterSpacing: 0.3 }}>
-                              {!c.published && <EyeOff size={8} color={COLORS.inkSoft} />}
-                              {!c.bookingsOpen && !c.isIndividual && <Lock size={8} color={COLORS.inkSoft} />}
-                              {c.isFree && <Gift size={8} color={COLORS.gold} />}
-                              {c.isIndividual && <User size={8} color={COLORS.primary} />}
-                              {c.playlistUrl && <Music size={8} color={COLORS.primary} />}
+                            <span className="flex items-center gap-0.5" style={{ fontSize: 13, fontWeight: 700, color: COLORS.ink }}>
+                              {!c.published && <EyeOff size={10} color={COLORS.inkSoft} />}
+                              {!c.bookingsOpen && !c.isIndividual && <Lock size={10} color={COLORS.inkSoft} />}
+                              {c.isFree && <Gift size={10} color={COLORS.gold} />}
+                              {c.isIndividual && <User size={10} color={COLORS.primary} />}
+                              {c.playlistUrl && <Music size={10} color={COLORS.primary} />}
                               {typeInitials(classTitle(c.isIndividual, c.typeId, typeById))}
                             </span>
                             <span className="flex items-center gap-0.5">
-                              <span style={{ width: 5, height: 5, borderRadius: 999, background: dot, flexShrink: 0 }} />
+                              <span style={{ width: 7, height: 7, borderRadius: 999, background: dot, flexShrink: 0 }} />
                               {!c.isIndividual && (
-                                <span style={{ fontSize: 8, fontWeight: 600, color: COLORS.inkSoft, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
+                                <span style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
                                   {c.clientIds.length}/{c.capacity || "—"}
                                 </span>
                               )}
@@ -391,7 +385,7 @@ export function CalendarView({
                           fontSize: 12,
                           fontWeight: isToday ? 700 : 500,
                           color: isToday ? "#fff" : COLORS.ink,
-                          background: isToday ? COLORS.primary : "transparent",
+                          background: isToday ? COLORS.primaryFill : "transparent",
                           width: 20,
                           height: 20,
                           borderRadius: 999,
@@ -408,7 +402,7 @@ export function CalendarView({
                             <button
                               onClick={() => onPasteClass(key)}
                               className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
-                              style={{ width: 18, height: 18, borderRadius: 6, background: COLORS.subtle, color: COLORS.primaryDark }}
+                              style={{ width: 28, height: 28, borderRadius: 8, background: COLORS.subtle, color: COLORS.primaryDark }}
                               title="Incolla la classe copiata"
                             >
                               <ClipboardPaste size={11} />
@@ -417,18 +411,18 @@ export function CalendarView({
                           <button
                             onClick={() => onAddClass(d)}
                             className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
-                            style={{ width: 18, height: 18, borderRadius: 6, background: COLORS.subtle, color: COLORS.primaryDark }}
+                            style={{ width: 28, height: 28, borderRadius: 8, background: COLORS.subtle, color: COLORS.primaryDark }}
                             title="Aggiungi classe"
                           >
-                            <Plus size={12} />
+                            <Plus size={15} />
                           </button>
                           <button
                             onClick={() => onAddPersonalClass(d)}
                             className="opacity-0 group-hover:opacity-100 hover-reveal transition flex items-center justify-center"
-                            style={{ width: 18, height: 18, borderRadius: 6, background: COLORS.subtle, color: COLORS.primaryDark }}
-                            title="Aggiungi lezione individuale"
+                            style={{ width: 28, height: 28, borderRadius: 8, background: COLORS.subtle, color: COLORS.primaryDark }}
+                            title="Aggiungi classe individuale"
                           >
-                            <UserPlus size={11} />
+                            <UserPlus size={14} />
                           </button>
                         </div>
                       )}
@@ -460,14 +454,14 @@ export function CalendarView({
                         <button
                           onClick={() => onAddClass(d)}
                           className="opacity-0 group-hover:opacity-100 hover-reveal transition text-left"
-                          style={{ fontSize: 10.5, color: COLORS.inkSoft, paddingLeft: 2 }}
+                          style={{ fontSize: 12, color: COLORS.inkSoft, paddingLeft: 2 }}
                         >
                           + aggiungi classe
                         </button>
                         <button
                           onClick={() => onAddPersonalClass(d)}
                           className="opacity-0 group-hover:opacity-100 hover-reveal transition text-left"
-                          style={{ fontSize: 10.5, color: COLORS.inkSoft, paddingLeft: 2 }}
+                          style={{ fontSize: 12, color: COLORS.inkSoft, paddingLeft: 2 }}
                         >
                           + individuale
                         </button>
@@ -475,7 +469,7 @@ export function CalendarView({
                           <button
                             onClick={() => onPasteClass(key)}
                             className="flex items-center gap-1 text-left"
-                            style={{ fontSize: 10.5, color: COLORS.primaryDark, fontWeight: 600, paddingLeft: 2 }}
+                            style={{ fontSize: 12, color: COLORS.primaryDark, fontWeight: 600, paddingLeft: 2 }}
                             title="Incolla la classe copiata"
                           >
                             <ClipboardPaste size={11} /> incolla
@@ -503,7 +497,7 @@ export function CalendarView({
             return (
               <div key={key}>
                 <div
-                  style={{ fontSize: 11.5, fontWeight: 700, color: isToday ? COLORS.primary : COLORS.inkSoft, textTransform: "capitalize" }}
+                  style={{ fontSize: 12, fontWeight: 700, color: isToday ? COLORS.primary : COLORS.inkSoft, textTransform: "capitalize" }}
                   className="mb-1.5"
                 >
                   {WEEKDAYS[(d.getDay() + 6) % 7]} {d.getDate()} {MONTHS[d.getMonth()].slice(0, 3)}
@@ -538,7 +532,7 @@ export function CalendarView({
                             {!c.published && (
                               <span
                                 className="inline-flex items-center gap-0.5 rounded-full"
-                                style={{ fontSize: 9.5, fontWeight: 700, color: COLORS.goldText, background: withAlpha(COLORS.gold, 16), padding: "1px 6px" }}
+                                style={{ fontSize: 11, fontWeight: 700, color: COLORS.goldText, background: withAlpha(COLORS.gold, 16), padding: "1px 6px" }}
                               >
                                 <EyeOff size={9} /> Bozza
                               </span>
@@ -637,12 +631,12 @@ function ClassCard({
         title={`${c.time || "—"} · ${title}${isPersonal ? (client ? ` · ${client.name}` : " · Slot libero") : ""}${c.published ? "" : " · Bozza"} · Trascina per spostare in un altro giorno`}
       >
         <span style={{ width: 5, height: 5, borderRadius: 999, background: dot, flexShrink: 0 }} />
-        <span style={{ fontSize: 10.5, fontWeight: 700, color: COLORS.ink, flexShrink: 0 }}>{c.time || "—"}</span>
-        <span className="truncate" style={{ fontSize: 10.5, fontWeight: 600, color: COLORS.ink, flex: 1, minWidth: 0 }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: COLORS.ink, flexShrink: 0 }}>{c.time || "—"}</span>
+        <span className="truncate" style={{ fontSize: 12, fontWeight: 600, color: COLORS.ink, flex: 1, minWidth: 0 }}>
           {isPersonal && client ? client.name : title}
         </span>
         {!isPersonal && (
-          <span style={{ fontSize: 9.5, fontWeight: 600, color: COLORS.inkSoft, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+          <span style={{ fontSize: 11, fontWeight: 600, color: COLORS.inkSoft, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
             {booked}/{c.capacity || "—"}
           </span>
         )}
@@ -688,7 +682,7 @@ function ClassCard({
       {isPersonal && (
         <span
           className="self-start inline-flex items-center gap-0.5 rounded-full"
-          style={{ fontSize: 9.5, fontWeight: 700, color: COLORS.primaryDark, background: withAlpha(COLORS.primary, 14), padding: "1px 6px" }}
+          style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaryDark, background: withAlpha(COLORS.primary, 14), padding: "1px 6px" }}
         >
           <User size={9} /> {client ? client.name : "Slot libero"}
         </span>
@@ -696,7 +690,7 @@ function ClassCard({
       {!c.published && (
         <span
           className="self-start inline-flex items-center gap-0.5 rounded-full"
-          style={{ fontSize: 9.5, fontWeight: 700, color: COLORS.goldText, background: withAlpha(COLORS.gold, 16), padding: "1px 6px" }}
+          style={{ fontSize: 11, fontWeight: 700, color: COLORS.goldText, background: withAlpha(COLORS.gold, 16), padding: "1px 6px" }}
         >
           <EyeOff size={9} /> Bozza
         </span>
@@ -705,7 +699,7 @@ function ClassCard({
         <span
           className="self-start"
           style={{
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: 600,
             color: COLORS.primaryDark,
             background: COLORS.card,

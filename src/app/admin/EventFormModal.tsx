@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { X, Trash2, Eye, EyeOff, ExternalLink, Lock, LockOpen, Ban, Undo2, Globe, UserRound } from "lucide-react";
-import { Modal, Field, Switch, inputStyle, ImageUploadField } from "./ui";
+import { Trash2, Eye, EyeOff, ExternalLink, Lock, LockOpen, Ban, Undo2, Globe, UserRound } from "lucide-react";
+import { Modal, Field, Switch, inputStyle, ImageUploadField, CloseButton, useUnsavedGuard } from "./ui";
 import { COLORS, withAlpha } from "./colors";
 import { slugify } from "./utils";
 import { RichTextEditor } from "./RichTextEditor";
@@ -115,18 +115,19 @@ export function EventFormModal({
     }
   }
 
+  const { requestClose, guardDialog } = useUnsavedGuard({ name, slug, descriptionHtml, imageLightUrl, imageDarkUrl, imageFit, date, time, location, capacity, price, allowPlusOne, bookingsOpen, cancellationDisabled, published, visibility }, onClose, handleSave);
+
   return (
-    <Modal onClose={onClose} width={560}>
+    <Modal onClose={requestClose} width={560} pageOnMobile>
+      {guardDialog}
       <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: `1px solid ${COLORS.border}` }}>
         <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>
           {editing ? "Modifica evento" : "Nuovo evento"}
         </div>
-        <button onClick={onClose} className="flex items-center justify-center" style={{ width: 36, height: 36 }}>
-          <X size={18} />
-        </button>
+        <CloseButton onClick={requestClose} />
       </div>
 
-      <div className="p-5 overflow-y-auto" style={{ flex: 1 }}>
+      <div className="p-5 overflow-y-auto" style={{ flex: 1, minHeight: 0 }}>
         <button
           type="button"
           onClick={() => setPublished((v) => !v)}
@@ -139,13 +140,13 @@ export function EventFormModal({
         >
           {published ? <Eye size={15} /> : <EyeOff size={15} />}
           <span className="flex-1 text-left">
-            {!published ? "Bozza — visibile solo a te" : visibility === "public" ? "Pubblicato — visibile a tutti" : "Pubblicato — visibile solo agli iscritti"}
+            {!published ? "Bozza, visibile solo a te" : visibility === "public" ? "Pubblicato, visibile a tutti" : "Pubblicato — visibile solo agli iscritti"}
           </span>
           <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.8 }}>{published ? "Rendi bozza" : "Pubblica"}</span>
         </button>
 
         <div className="mb-4" role="group" aria-label="Chi può vederlo e prenotarsi">
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Chi può vederlo e prenotarsi</div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Chi può vederlo e prenotarsi</div>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
@@ -280,12 +281,13 @@ export function EventFormModal({
           <RichTextEditor value={descriptionHtml} onChange={setDescriptionHtml} />
         </Field>
 
-        {error && (
-          <div className="text-sm rounded-lg px-3 py-2 mt-3" style={{ background: withAlpha(COLORS.danger, 14), color: COLORS.danger }}>
-            {error}
-          </div>
-        )}
       </div>
+
+      {error && (
+        <div role="alert" className="px-5 py-2.5" style={{ fontSize: 13.5, color: COLORS.danger, background: withAlpha(COLORS.danger, 10), borderTop: `1px solid ${COLORS.border}` }}>
+          {error}
+        </div>
+      )}
 
       <div className="flex items-center justify-between px-5 py-4 flex-wrap gap-2.5" style={{ borderTop: `1px solid ${COLORS.border}` }}>
         <div>
@@ -296,10 +298,10 @@ export function EventFormModal({
           )}
         </div>
         <div className="flex gap-2 flex-shrink-0 ml-auto">
-          <button onClick={onClose} className="px-3.5 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
+          <button onClick={requestClose} className="px-3.5 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
             Annulla
           </button>
-          <button disabled={saving} onClick={handleSave} className="px-3.5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: COLORS.primary }}>
+          <button disabled={saving} onClick={handleSave} className="px-3.5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: COLORS.primaryFill }}>
             {saving ? "Salvo…" : "Salva evento"}
           </button>
         </div>

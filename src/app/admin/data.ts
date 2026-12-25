@@ -471,8 +471,8 @@ export async function rejectIndividualClassRequest(supabase: DB, requestId: stri
     supabase,
     [data.client_id],
     trimmedNote
-      ? `La tua richiesta di lezione individuale non è stata accettata. ${trimmedNote}`
-      : "La tua richiesta di lezione individuale non è stata accettata. Scrivimi per organizzare insieme un'altra data.",
+      ? `La tua richiesta di classe individuale non è stata accettata. ${trimmedNote}`
+      : "La tua richiesta di classe individuale non è stata accettata. Scrivimi per organizzare insieme un'altra data.",
     { kind: "individual_class_rejected", linkPath: "/area/prenotazioni" }
   );
 }
@@ -484,6 +484,22 @@ export async function markBookingPaid(supabase: DB, classId: string, clientId: s
     .eq("class_id", classId)
     .eq("client_id", clientId);
   if (error) throw error;
+}
+
+// Rimette un pagamento com'era prima di "Segna pagato" (pulsante Annulla).
+export async function setBookingPayment(supabase: DB, classId: string, clientId: string, pay: { status: string; amount: number; packageId?: string }) {
+  const { error } = await supabase
+    .from("bookings")
+    .update({ payment_status: pay.status, payment_amount: pay.amount, package_id: pay.packageId ?? null })
+    .eq("class_id", classId)
+    .eq("client_id", clientId);
+  if (error) throw error;
+}
+
+export async function countPendingIndividualRequests(supabase: DB): Promise<number> {
+  const { count, error } = await supabase.from("individual_class_requests").select("id", { count: "exact", head: true }).eq("status", "pending");
+  if (error) throw error;
+  return count ?? 0;
 }
 
 // ---------------------------------------------------------
@@ -624,7 +640,7 @@ export async function sellPackage(
     .from("client_notices")
     .insert({
       client_id: args.clientId,
-      message: `Ti è stato assegnato un nuovo pacchetto di ${args.size} lezioni.`,
+      message: `Ti è stato assegnato un nuovo pacchetto di ${args.size} classi.`,
       kind: "package_assigned",
     })
     .then(() => {}, () => {});
