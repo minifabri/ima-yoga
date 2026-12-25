@@ -140,7 +140,7 @@ export function SequenceTemplateEditor({ supabase, classType, onClose }: { supab
             <button onClick={onClose} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
               Chiudi
             </button>
-            <button onClick={handleSave} disabled={saving} className="px-3 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: COLORS.primary }}>
+            <button onClick={handleSave} disabled={saving} className="px-3 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: COLORS.primaryFill }}>
               {saving ? "Salvataggio…" : "Salva template"}
             </button>
           </div>

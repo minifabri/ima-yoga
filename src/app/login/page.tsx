@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { login, type ActionState } from "@/app/actions";
 import { GoogleSignInButton } from "@/app/GoogleSignInButton";
+import { PasswordInput } from "@/app/PasswordInput";
 import { createClient } from "@/lib/supabase/client";
 import { trackPageView } from "@/lib/track";
 
@@ -35,6 +36,17 @@ function AccountDeletedBanner() {
       style={{ background: "color-mix(in srgb, var(--success) 14%, transparent)", color: "var(--success)" }}
     >
       Il tuo account è stato eliminato. Namasté.
+    </div>
+  );
+}
+
+// Chi tocca "Calendario" dalla copertina arriva qui: gli si dice perché.
+function MembersOnlyNote() {
+  const next = useSearchParams().get("next");
+  if (!next || !/^\/(area\/)?calendario/.test(next)) return null;
+  return (
+    <div className="rounded-lg px-3 py-2.5 mb-4" style={{ fontSize: 14, lineHeight: 1.45, background: "var(--subtle)", color: "var(--primary-dark)" }}>
+      Il calendario è riservato a chi è iscritto. Accedi, oppure registrati per vedere gli orari e prenotare.
     </div>
   );
 }
@@ -75,6 +87,9 @@ export default function LoginPage() {
         </div>
 
         <Suspense fallback={null}>
+          <MembersOnlyNote />
+        </Suspense>
+        <Suspense fallback={null}>
           <AccountDeletedBanner />
         </Suspense>
         <Suspense fallback={null}>
@@ -86,7 +101,7 @@ export default function LoginPage() {
         </div>
         <div className="flex items-center gap-3 mb-4" style={{ color: "var(--ink-soft)" }}>
           <div className="flex-1 h-px" style={{ background: "var(--border)" }} />
-          <span style={{ fontSize: 11.5 }}>oppure</span>
+          <span style={{ fontSize: 12 }}>oppure</span>
           <div className="flex-1 h-px" style={{ background: "var(--border)" }} />
         </div>
 
@@ -98,10 +113,10 @@ export default function LoginPage() {
             <input type="email" name="email" required autoComplete="email" style={inputStyle} />
           </Field>
           <Field label="Password">
-            <input type="password" name="password" required autoComplete="current-password" style={inputStyle} />
+            <PasswordInput name="password" required autoComplete="current-password" style={inputStyle} />
           </Field>
           <div className="text-right -mt-1">
-            <Link href="/forgot-password" style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>
+            <Link href="/forgot-password" className="inline-flex items-center min-h-10" style={{ fontSize: 13, color: "var(--ink-soft)" }}>
               Password dimenticata?
             </Link>
           </div>
@@ -116,7 +131,7 @@ export default function LoginPage() {
             type="submit"
             disabled={pending}
             className="mt-1 py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-            style={{ background: "var(--primary)" }}
+            style={{ background: "var(--primary-fill)" }}
           >
             {pending ? "Accesso…" : "Accedi"}
           </button>
@@ -145,7 +160,7 @@ export default function LoginPage() {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 4 }}>{label}</div>
       {children}
     </label>
   );
@@ -155,9 +170,8 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   border: "1px solid var(--border)",
   borderRadius: 9,
-  padding: "8px 10px",
-  fontSize: 13,
+  padding: "10px 12px",
+  fontSize: 16,
   background: "var(--bg)",
   color: "var(--ink)",
-  outline: "none",
 };

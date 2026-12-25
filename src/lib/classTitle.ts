@@ -1,6 +1,6 @@
 // Le lezioni individuali non hanno una tipologia: ovunque compaiano (calendario,
 // prenotazioni, file .ics, promemoria) il loro titolo è sempre questo.
-export const INDIVIDUAL_LESSON_TITLE = "Lezione individuale";
+export const INDIVIDUAL_LESSON_TITLE = "Classe individuale";
 
 // Titolo di una classe: "Lezione individuale" per le individuali, altrimenti il
 // nome della tipologia.

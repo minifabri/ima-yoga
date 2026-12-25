@@ -262,14 +262,14 @@ export function SurveyPublicView({
             </div>
             <div
               className="flex items-center gap-1.5 mb-3 rounded-lg px-2.5 py-2"
-              style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.goldText, background: withAlpha(COLORS.gold, 10) }}
+              style={{ fontSize: 12, fontWeight: 600, color: COLORS.goldText, background: withAlpha(COLORS.gold, 10) }}
             >
               <EyeOff size={12} /> Anteprima admin — questa è la pagina che vedrà davvero chi risponde. Le tue selezioni non sono state salvate.
             </div>
             <button
               onClick={restartPreview}
               className="px-3.5 py-2 rounded-full text-sm font-semibold text-white"
-              style={{ background: COLORS.primary }}
+              style={{ background: COLORS.primaryFill }}
             >
               Ricomincia anteprima
             </button>
@@ -287,7 +287,7 @@ export function SurveyPublicView({
               Come vuoi partecipare?
             </div>
             <div className="flex flex-col gap-2">
-              <Link href={`/login${nextParam}`} className="w-full py-2.5 rounded-lg text-sm font-semibold text-white text-center" style={{ background: COLORS.primary }}>
+              <Link href={`/login${nextParam}`} className="w-full py-2.5 rounded-lg text-sm font-semibold text-white text-center" style={{ background: COLORS.primaryFill }}>
                 Accedi
               </Link>
               <Link
@@ -334,8 +334,8 @@ export function SurveyPublicView({
                 Preferisco rispondere in anonimo
               </span>
             </button>
-            <div className="mb-3" style={{ fontSize: 11.5, color: COLORS.inkSoft, lineHeight: 1.5 }}>
-              Le risposte servono solo a migliorare le lezioni.{" "}
+            <div className="mb-3" style={{ fontSize: 12, color: COLORS.inkSoft, lineHeight: 1.5 }}>
+              Le risposte servono solo a migliorare le classi.{" "}
               <a href="/privacy" style={{ textDecoration: "underline" }}>Informativa privacy</a>
             </div>
             <div className="flex gap-2">
@@ -345,7 +345,7 @@ export function SurveyPublicView({
               <button
                 onClick={() => setPhase("flow")}
                 className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-white"
-                style={{ background: COLORS.primary }}
+                style={{ background: COLORS.primaryFill }}
               >
                 Inizia
               </button>
@@ -465,7 +465,7 @@ function SurveyFlow({
             disabled={submitting}
             onClick={onSubmit}
             className="flex-1 py-2.5 rounded-full text-sm font-semibold text-white disabled:opacity-60"
-            style={{ background: COLORS.primary }}
+            style={{ background: COLORS.primaryFill }}
           >
             {submitting ? "Invio…" : "Invia risposte"}
           </button>
@@ -475,7 +475,7 @@ function SurveyFlow({
               key={currentIndex}
               onClick={onNext}
               className="survey-next-in flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-full text-sm font-semibold text-white"
-              style={{ background: COLORS.primary }}
+              style={{ background: COLORS.primaryFill }}
             >
               Avanti <ArrowRight size={14} />
             </button>

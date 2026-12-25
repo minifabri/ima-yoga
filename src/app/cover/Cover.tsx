@@ -76,6 +76,7 @@ export function Cover({
           sequences={sequences}
           phase={phase}
           onClose={closeSection}
+          onOpenSection={openSection}
           onHome={goHome}
           homeHref={access.home}
         />

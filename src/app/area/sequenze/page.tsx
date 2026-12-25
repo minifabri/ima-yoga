@@ -4,13 +4,13 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Bookmark, ChevronRight, Route } from "lucide-react";
 import { COLORS } from "@/app/admin/colors";
-import { Badge } from "@/app/admin/ui";
+import { Badge, Skeleton } from "@/app/admin/ui";
 import { formatNoticeDate } from "../helpers";
 import { useArea } from "../AreaShell";
 
 export default function AreaSequenzePage() {
-  const { sequences, clientId, typeById, favoriteSequenceIds, toggleFavoriteSequence } = useArea();
-  const [tab, setTab] = useState<"mine" | "catalog">("mine");
+  const { sequences, sequencesReady, clientId, typeById, favoriteSequenceIds, toggleFavoriteSequence } = useArea();
+  const [chosenTab, setTab] = useState<"mine" | "catalog" | null>(null);
 
   const mine = useMemo(
     () => sequences.filter((s) => s.clientIds.includes(clientId) || favoriteSequenceIds.has(s.id)),
@@ -21,6 +21,8 @@ export default function AreaSequenzePage() {
   // tra le tue (come un "mi piace", non come una rimozione dalla vetrina).
   const catalog = useMemo(() => sequences.filter((s) => s.isPublic && !s.clientIds.includes(clientId)), [sequences, clientId]);
 
+  // Chi non ha ancora sequenze sue trova subito qualcosa da praticare.
+  const tab = chosenTab ?? (sequencesReady && mine.length === 0 && catalog.length > 0 ? "catalog" : "mine");
   const list = tab === "mine" ? mine : catalog;
 
   return (
@@ -32,15 +34,15 @@ export default function AreaSequenzePage() {
       <div className="inline-flex rounded-lg overflow-hidden mb-2" style={{ border: `1px solid ${COLORS.border}` }}>
         <button
           onClick={() => setTab("mine")}
-          className="px-3 py-2 text-sm font-medium"
-          style={{ background: tab === "mine" ? COLORS.primary : "transparent", color: tab === "mine" ? "#fff" : COLORS.ink }}
+          className="px-3 min-h-10 text-sm font-medium"
+          style={{ background: tab === "mine" ? COLORS.primaryFill : "transparent", color: tab === "mine" ? "#fff" : COLORS.ink }}
         >
           Le mie sequenze
         </button>
         <button
           onClick={() => setTab("catalog")}
-          className="px-3 py-2 text-sm font-medium"
-          style={{ background: tab === "catalog" ? COLORS.primary : "transparent", color: tab === "catalog" ? "#fff" : COLORS.ink }}
+          className="px-3 min-h-10 text-sm font-medium"
+          style={{ background: tab === "catalog" ? COLORS.primaryFill : "transparent", color: tab === "catalog" ? "#fff" : COLORS.ink }}
         >
           Catalogo
         </button>
@@ -52,7 +54,9 @@ export default function AreaSequenzePage() {
           : "Le sequenze che la tua insegnante ha reso visibili a tutti gli allievi."}
       </div>
 
-      {list.length === 0 ? (
+      {!sequencesReady ? (
+        <Skeleton rows={3} height={72} />
+      ) : list.length === 0 ? (
         <div className="flex flex-col items-center justify-center text-center py-14" style={{ color: COLORS.inkSoft }}>
           <Route size={28} className="mb-2" />
           <div style={{ fontSize: 13.5, maxWidth: 280 }}>
@@ -94,8 +98,9 @@ export default function AreaSequenzePage() {
                       toggleFavoriteSequence(s.id);
                     }}
                     title={favorite ? "Rimuovi dai salvati" : "Salva tra le mie sequenze"}
+                    aria-label={favorite ? "Rimuovi dai salvati" : "Salva tra le mie sequenze"}
                     className="flex items-center justify-center rounded-lg flex-shrink-0"
-                    style={{ width: 32, height: 32, color: favorite ? COLORS.primary : COLORS.inkSoft }}
+                    style={{ width: 44, height: 44, color: favorite ? COLORS.primary : COLORS.inkSoft }}
                   >
                     <Bookmark size={16} fill={favorite ? COLORS.primary : "none"} />
                   </button>

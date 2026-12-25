@@ -7,7 +7,7 @@ import { ClientsView } from "../ClientsView";
 import { useAdmin } from "../AdminShell";
 
 export default function AdminClientiPage() {
-  const { clients, classes, typeById, upsertClient, deleteClientItem, setClientDisabled, mergeClients, resetClientPassword, getClientAuthStatus, resendClientActivation, resendClientPasswordReset, refreshClientsAndClasses, showToast } = useAdmin();
+  const { clients, classes, packagesWithUsage, ledger, typeById, upsertClient, deleteClientItem, setClientDisabled, mergeClients, resetClientPassword, getClientAuthStatus, resendClientActivation, resendClientPasswordReset, refreshClientsAndClasses, showToast } = useAdmin();
   const [confirmDeleteClient, setConfirmDeleteClient] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -35,6 +35,8 @@ export default function AdminClientiPage() {
       <ClientsView
         clients={clients}
         classes={classes}
+        packages={packagesWithUsage}
+        ledger={ledger}
         typeById={typeById}
         onUpsert={upsertClient}
         onDelete={(id) => setConfirmDeleteClient(id)}
@@ -65,7 +67,7 @@ export default function AdminClientiPage() {
                   setConfirmDeleteClient(null);
                 }}
                 className="px-3 py-2 rounded-lg text-sm font-medium text-white"
-                style={{ background: COLORS.danger }}
+                style={{ background: COLORS.dangerFill }}
               >
                 Elimina
               </button>

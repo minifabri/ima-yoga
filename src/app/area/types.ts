@@ -3,6 +3,7 @@ export type ClassType = {
   name: string;
   color: string;
   description: string;
+  packageEligible: boolean;
 };
 
 export type Level = {

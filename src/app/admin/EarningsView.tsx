@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Wallet, Receipt, Plus, Trash2 } from "lucide-react";
-import { IconButton, inputStyle } from "./ui";
+import { IconButton, inputStyle, useConfirm } from "./ui";
+import { formatDay } from "@/lib/dates";
 import { COLORS } from "./colors";
 import { MONTHS, formatLune } from "./utils";
 import { fetchAllEventBookings, fetchEventBudgets, fetchEvents } from "./data";
@@ -65,6 +66,7 @@ export function EarningsView({
   onAddExpense: (args: { amount: number; note: string; date: string }) => void;
   onDeleteExpense: (id: string) => void;
 }) {
+  const { ask, dialog } = useConfirm();
   const [periodMode, setPeriodMode] = useState<PeriodMode>("month");
   const [viewDate, setViewDate] = useState(new Date());
   const [addOpen, setAddOpen] = useState(false);
@@ -203,6 +205,7 @@ export function EarningsView({
 
   return (
     <div>
+      {dialog}
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <div style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 600, textTransform: "capitalize", color: COLORS.heading }}>
           {periodLabel}
@@ -218,7 +221,7 @@ export function EarningsView({
                 key={mode}
                 onClick={() => setPeriodMode(mode)}
                 className="px-2.5 py-1.5 text-xs sm:text-sm font-medium"
-                style={{ background: periodMode === mode ? COLORS.primary : "transparent", color: periodMode === mode ? "#fff" : COLORS.ink }}
+                style={{ background: periodMode === mode ? COLORS.primaryFill : "transparent", color: periodMode === mode ? "#fff" : COLORS.ink }}
               >
                 {label}
               </button>
@@ -229,10 +232,10 @@ export function EarningsView({
               <button onClick={() => setViewDate(new Date())} className="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
                 {periodMode === "year" ? "Quest'anno" : "Oggi"}
               </button>
-              <IconButton onClick={() => shiftPeriod(-1)} style={{ border: `1px solid ${COLORS.border}` }}>
+              <IconButton title="Periodo precedente" onClick={() => shiftPeriod(-1)} style={{ border: `1px solid ${COLORS.border}` }}>
                 <ChevronLeft size={16} />
               </IconButton>
-              <IconButton onClick={() => shiftPeriod(1)} style={{ border: `1px solid ${COLORS.border}` }}>
+              <IconButton title="Periodo successivo" onClick={() => shiftPeriod(1)} style={{ border: `1px solid ${COLORS.border}` }}>
                 <ChevronRight size={16} />
               </IconButton>
             </div>
@@ -241,7 +244,7 @@ export function EarningsView({
       </div>
 
       {eventsError && (
-        <div className="mb-3 px-1" style={{ fontSize: 11.5, color: COLORS.danger }}>
+        <div className="mb-3 px-1" style={{ fontSize: 12, color: COLORS.danger }}>
           Incassi eventi non disponibili al momento — i totali qui sotto non li includono.
         </div>
       )}
@@ -252,14 +255,14 @@ export function EarningsView({
           label="Incassato"
           amount={collectedPeriod}
           color={COLORS.success}
-          breakdown={`Lezioni ${formatLune(classFigures.period.collected)} · Pacchetti ${formatLune(packageFigures.period.collected)} · Eventi ${formatLune(eventFigures.period.collected)}`}
+          breakdown={`Classi ${formatLune(classFigures.period.collected)} · Pacchetti ${formatLune(packageFigures.period.collected)} · Eventi ${formatLune(eventFigures.period.collected)}`}
         />
         <StatCard
           icon={<Wallet size={13} />}
           label="Potenziale"
           amount={potentialPeriod}
           color={COLORS.goldText}
-          breakdown={`Lezioni ${formatLune(classFigures.period.owed)} · Pacchetti ${formatLune(packageFigures.period.owed)} · Eventi ${formatLune(eventFigures.period.owed)}`}
+          breakdown={`Classi ${formatLune(classFigures.period.owed)} · Pacchetti ${formatLune(packageFigures.period.owed)} · Eventi ${formatLune(eventFigures.period.owed)}`}
         />
         <StatCard
           icon={<Receipt size={13} />}
@@ -278,7 +281,7 @@ export function EarningsView({
       </div>
 
       {periodMode !== "total" && (
-        <div className="mb-6 px-1" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+        <div className="mb-6 px-1" style={{ fontSize: 12, color: COLORS.inkSoft }}>
           Totale complessivo: incassato {formatLune(collectedAll)} · potenziale {formatLune(potentialAll)} · spese {formatLune(expensesAllTotal)} · netto{" "}
           <span style={{ fontWeight: 700, color: netAll >= 0 ? COLORS.success : COLORS.danger }}>{formatLune(netAll)}</span>
         </div>
@@ -290,7 +293,7 @@ export function EarningsView({
             <Receipt size={16} color={COLORS.heading} />
             <div style={{ fontFamily: "var(--font-display)", fontSize: 19, fontWeight: 600, color: COLORS.heading }}>Spese</div>
           </div>
-          <button onClick={() => setAddOpen((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-lg text-white" style={{ background: COLORS.primary }}>
+          <button onClick={() => setAddOpen((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-lg text-white" style={{ background: COLORS.primaryFill }}>
             <Plus size={14} /> Aggiungi spesa
           </button>
         </div>
@@ -303,7 +306,7 @@ export function EarningsView({
             </div>
             <input value={expNote} onChange={(e) => setExpNote(e.target.value)} placeholder="Descrizione (es. affitto sala, materiale…)" style={{ ...inputStyle, marginBottom: 8 }} />
             <div className="flex justify-end">
-              <button onClick={confirmAddExpense} className="px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primary }}>
+              <button onClick={confirmAddExpense} className="px-3 py-1.5 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primaryFill }}>
                 Salva
               </button>
             </div>
@@ -320,11 +323,16 @@ export function EarningsView({
               <div key={e.id} className="flex items-center justify-between px-3 py-2 rounded-lg flex-wrap gap-1.5" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
                 <div style={{ fontSize: 12.5 }}>
                   <span style={{ fontWeight: 600, color: COLORS.danger }}>{formatLune(e.amount)}</span>
-                  {e.note && <span style={{ color: COLORS.ink }}> — {e.note}</span>}
-                  <span style={{ color: COLORS.inkSoft }}> · {e.date}</span>
+                  {e.note && <span style={{ color: COLORS.ink }}> · {e.note}</span>}
+                  <span style={{ color: COLORS.inkSoft }}> · {formatDay(e.date)}</span>
                 </div>
-                <button onClick={() => onDeleteExpense(e.id)} style={{ color: COLORS.inkSoft }}>
-                  <Trash2 size={13} />
+                <button
+                  onClick={() => ask({ title: "Eliminare questa spesa?", body: `${e.note || "Spesa"}, ${formatLune(e.amount)}. L'azione non può essere annullata.`, onConfirm: () => onDeleteExpense(e.id) })}
+                  aria-label={`Elimina la spesa ${e.note || formatLune(e.amount)}`}
+                  className="flex items-center justify-center"
+                  style={{ width: 40, height: 40, color: COLORS.inkSoft }}
+                >
+                  <Trash2 size={15} />
                 </button>
               </div>
             ))}

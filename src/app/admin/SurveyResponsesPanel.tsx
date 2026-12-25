@@ -55,14 +55,14 @@ export function SurveyResponsesPanel({ survey, onClose }: { survey: SurveyItem; 
         <button
           onClick={() => setTab("aggregate")}
           className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-          style={{ background: tab === "aggregate" ? COLORS.primary : COLORS.subtle, color: tab === "aggregate" ? "#fff" : COLORS.inkSoft }}
+          style={{ background: tab === "aggregate" ? COLORS.primaryFill : COLORS.subtle, color: tab === "aggregate" ? "#fff" : COLORS.inkSoft }}
         >
           Aggregato
         </button>
         <button
           onClick={() => setTab("list")}
           className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-          style={{ background: tab === "list" ? COLORS.primary : COLORS.subtle, color: tab === "list" ? "#fff" : COLORS.inkSoft }}
+          style={{ background: tab === "list" ? COLORS.primaryFill : COLORS.subtle, color: tab === "list" ? "#fff" : COLORS.inkSoft }}
         >
           Elenco risposte
         </button>
@@ -85,7 +85,7 @@ export function SurveyResponsesPanel({ survey, onClose }: { survey: SurveyItem; 
                   <div key={q.id}>
                     <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.heading }} className="mb-2">
                       {q.questionText}
-                      {!q.required && <span style={{ fontSize: 10.5, fontWeight: 500, color: COLORS.inkSoft }}> (facoltativa)</span>}
+                      {!q.required && <span style={{ fontSize: 12, fontWeight: 500, color: COLORS.inkSoft }}> (facoltativa)</span>}
                     </div>
                     {texts.length === 0 ? (
                       <div style={{ fontSize: 12, color: COLORS.inkSoft }}>Nessuna risposta a questa domanda.</div>
@@ -111,7 +111,7 @@ export function SurveyResponsesPanel({ survey, onClose }: { survey: SurveyItem; 
                 <div key={q.id}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.heading }} className="mb-2">
                     {q.questionText}
-                    {!q.required && <span style={{ fontSize: 10.5, fontWeight: 500, color: COLORS.inkSoft }}> (facoltativa)</span>}
+                    {!q.required && <span style={{ fontSize: 12, fontWeight: 500, color: COLORS.inkSoft }}> (facoltativa)</span>}
                   </div>
                   <div className="flex flex-col gap-1.5">
                     {q.options.map((o) => {
@@ -126,7 +126,7 @@ export function SurveyResponsesPanel({ survey, onClose }: { survey: SurveyItem; 
                             </span>
                           </div>
                           <div style={{ height: 6, borderRadius: 999, background: COLORS.subtle, overflow: "hidden" }}>
-                            <div style={{ height: "100%", width: `${pct}%`, background: COLORS.primary, borderRadius: 999, transition: "width .3s" }} />
+                            <div style={{ height: "100%", width: `${pct}%`, background: COLORS.primaryFill, borderRadius: 999, transition: "width .3s" }} />
                           </div>
                         </div>
                       );
@@ -134,7 +134,7 @@ export function SurveyResponsesPanel({ survey, onClose }: { survey: SurveyItem; 
                   </div>
                   {q.allowOther && otherTexts.length > 0 && (
                     <div className="mt-2 flex flex-col gap-1">
-                      <div style={{ fontSize: 10.5, fontWeight: 600, color: COLORS.inkSoft }}>Risposte &quot;Altro&quot; ({otherTexts.length})</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft }}>Risposte &quot;Altro&quot; ({otherTexts.length})</div>
                       {otherTexts.map((t, i) => (
                         <div key={i} className="px-2.5 py-1.5 rounded-lg" style={{ fontSize: 12, color: COLORS.ink, background: COLORS.subtle }}>
                           &ldquo;{t}&rdquo;
@@ -176,7 +176,7 @@ export function SurveyResponsesPanel({ survey, onClose }: { survey: SurveyItem; 
                         if (q.questionType !== "text" && a?.otherText) labels.push(`Altro: ${a.otherText}`);
                         return (
                           <div key={q.id} className="pt-2">
-                            <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft }}>{q.questionText}</div>
+                            <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft }}>{q.questionText}</div>
                             <div style={{ fontSize: 12.5, color: COLORS.ink }}>{labels.length > 0 ? labels.join(", ") : "—"}</div>
                           </div>
                         );

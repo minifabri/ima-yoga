@@ -97,7 +97,7 @@ export function SequenceReadView({
 
       <div className="flex items-center gap-2 mb-5 flex-wrap">
         {totalActive > 0 && (
-          <button onClick={() => setPracticing(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primary }}>
+          <button onClick={() => setPracticing(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primaryFill }}>
             <Play size={14} /> Pratica
           </button>
         )}
@@ -131,7 +131,7 @@ export function SequenceReadView({
                     <SheetItemRow key={rIdx} item={r.item} onClick={r.item.poseId ? () => setSelectedPoseId(r.item.poseId) : undefined} />
                   ) : r.items.length === 0 ? null : (
                     <div key={rIdx} className="pl-2.5" style={{ borderLeft: `2px solid ${withAlpha(COLORS.gold, 50)}` }}>
-                      <div style={{ fontSize: 11.5, fontWeight: 700, color: COLORS.primaryDark }} className="mb-1.5 flex items-center gap-1">
+                      <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.primaryDark }} className="mb-1.5 flex items-center gap-1">
                         <Repeat size={12} /> Ripeti ×{r.reps ?? "?"}
                       </div>
                       <div className="flex flex-col gap-2">

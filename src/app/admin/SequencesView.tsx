@@ -109,7 +109,7 @@ export function SequencesView({ supabase, clients, classTypes }: { supabase: Sup
           onClick={() => setEditing("new")}
           disabled={classTypes.length === 0}
           className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-          style={{ background: COLORS.primary }}
+          style={{ background: COLORS.primaryFill }}
         >
           <Plus size={15} /> Nuova sequenza
         </button>
@@ -125,7 +125,7 @@ export function SequencesView({ supabase, clients, classTypes }: { supabase: Sup
             <button
               onClick={() => setTypeFilter("all")}
               className="px-2.5 py-1.5 rounded-lg text-xs font-semibold"
-              style={{ background: typeFilter === "all" ? COLORS.primary : COLORS.subtle, color: typeFilter === "all" ? "#fff" : COLORS.ink }}
+              style={{ background: typeFilter === "all" ? COLORS.primaryFill : COLORS.subtle, color: typeFilter === "all" ? "#fff" : COLORS.ink }}
             >
               Tutti i tipi
             </button>
@@ -211,7 +211,7 @@ export function SequencesView({ supabase, clients, classTypes }: { supabase: Sup
                   <Copy size={14} />
                 </button>
                 {confirmDeleteId === s.id ? (
-                  <button onClick={() => handleRowDelete(s.id)} className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white flex-shrink-0" style={{ background: COLORS.danger }}>
+                  <button onClick={() => handleRowDelete(s.id)} className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white flex-shrink-0" style={{ background: COLORS.dangerFill }}>
                     Conferma
                   </button>
                 ) : (

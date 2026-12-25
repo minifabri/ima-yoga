@@ -3,10 +3,13 @@
 import { useState } from "react";
 import { ChevronDown, Clock, Download, Gift, History, Info, Moon, PackagePlus, Sparkles, User, X } from "lucide-react";
 import { COLORS, withAlpha } from "@/app/admin/colors";
-import { dateKey, owedAmount } from "@/app/admin/utils";
+import { owedAmount } from "@/app/admin/utils";
 import { downloadIcsFile } from "@/lib/ics";
 import { classTitle } from "@/lib/classTitle";
-import { canStillCancel, formatLune, isPastClass } from "../helpers";
+import { canStillCancel, computeBalance, formatLune, isPastClass } from "../helpers";
+import { ConfirmDialog, Skeleton } from "@/app/admin/ui";
+import { formatDateLong, formatDateShort, formatDay } from "@/lib/dates";
+import Link from "next/link";
 import { useArea } from "../AreaShell";
 import type { MyEventBooking } from "../types";
 
@@ -19,30 +22,41 @@ export default function AreaPrenotazioniPage() {
     typeById,
     levelById,
     pending,
-    handleCancel,
+    askCancel,
+    mineReady,
     handleCancelEvent,
     myOverdue,
   } = useArea();
   const [confirmCancelEvent, setConfirmCancelEvent] = useState<MyEventBooking | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  const todayKey = dateKey(new Date());
-  const upcomingBookings = [...myBookings].filter((b) => b.date >= todayKey).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const pastBookings = [...myBookings].filter((b) => b.date < todayKey).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
-
-  const outstandingFromClasses = myBookings
-    .filter((b) => b.status === "booked" && (b.paymentStatus === "unpaid" || b.paymentStatus === "partial"))
-    .reduce((sum, b) => sum + Math.max(0, b.price - b.paymentAmount), 0);
-  const ledgerBalance = myLedger.reduce((sum, e) => sum + (e.kind === "debt" ? e.amount : -e.amount), 0);
-  const totalOwed = outstandingFromClasses + ledgerBalance;
+  const upcomingBookings = myBookings.filter((b) => !isPastClass(b.date, b.time)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const pastBookings = myBookings.filter((b) => isPastClass(b.date, b.time)).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const balance = computeBalance(myBookings, myEventBookings, myPackages, myLedger);
 
   function openHistory() {
     setHistoryOpen(true);
     requestAnimationFrame(() => document.getElementById("storico-classi")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
+  const title = (
+    <h1 className="mb-4" style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 600, color: COLORS.heading }}>
+      Le mie prenotazioni
+    </h1>
+  );
+
+  if (!mineReady) {
+    return (
+      <div>
+        {title}
+        <Skeleton rows={4} height={76} />
+      </div>
+    );
+  }
+
   return (
     <div>
+      {title}
       {myOverdue.count > 0 && (
         <div
           className="mb-5 flex items-start gap-2.5 rounded-xl px-3.5 py-2.5"
@@ -50,8 +64,8 @@ export default function AreaPrenotazioniPage() {
         >
           <Info size={15} color={COLORS.goldText} className="flex-shrink-0" style={{ marginTop: 2 }} />
           <div style={{ fontSize: 12.5, color: COLORS.ink, lineHeight: 1.45 }}>
-            Un piccolo promemoria: {myOverdue.count === 1 ? "risulta 1 lezione già svolta" : `risultano ${myOverdue.count} lezioni già svolte`} ancora da saldare (
-            {formatLune(myOverdue.total)}). Puoi regolare alla prossima lezione.{" "}
+            Un piccolo promemoria, {myOverdue.count === 1 ? "risulta 1 classe già svolta" : `risultano ${myOverdue.count} classi già svolte`} ancora da saldare (
+            {formatLune(myOverdue.total)}). Puoi regolare alla prossima classe.{" "}
             {pastBookings.length > 0 && (
               <button onClick={openHistory} className="font-semibold underline" style={{ color: COLORS.goldText }}>
                 Vedi quali
@@ -67,7 +81,14 @@ export default function AreaPrenotazioniPage() {
           <div style={{ fontFamily: "var(--font-display)", fontSize: 19, fontWeight: 600, color: COLORS.heading }}>Prossime classi</div>
         </div>
         {upcomingBookings.length === 0 ? (
-          <div style={{ fontSize: 13, color: COLORS.inkSoft }}>Nessuna prenotazione in programma.</div>
+          <div>
+            <div style={{ fontSize: 14, color: COLORS.inkSoft }} className="mb-2">
+              Non hai classi prenotate.
+            </div>
+            <Link href="/area/calendario" className="inline-flex items-center px-4 rounded-lg text-sm font-semibold text-white" style={{ minHeight: 44, background: COLORS.primaryFill }}>
+              Scegli una classe
+            </Link>
+          </div>
         ) : (
           <div className="flex flex-col gap-2">
             {upcomingBookings.map((b) => {
@@ -77,12 +98,15 @@ export default function AreaPrenotazioniPage() {
               return (
                 <div key={b.id} className="flex items-center justify-between p-3 rounded-xl flex-wrap gap-2" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
                   <div>
-                    <div className="flex items-center gap-1" style={{ fontSize: 13.5, fontWeight: 600 }}>
-                      {b.date} · {b.time} — {title}
+                    <div className="flex items-center gap-1" style={{ fontSize: 15, fontWeight: 600 }}>
+                      {title}
                       {b.isFree && <span title="Classe gratuita" className="inline-flex"><Gift size={11} color={COLORS.gold} /></span>}
-                      {b.isPersonal && <span title="Lezione individuale" className="inline-flex"><User size={11} color={COLORS.primary} /></span>}
+                      {b.isPersonal && <span title="Classe individuale" className="inline-flex"><User size={11} color={COLORS.primary} /></span>}
                     </div>
-                    <div style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+                    <div style={{ fontSize: 14 }}>
+                      {formatDateLong(b.date)}, ore {b.time}
+                    </div>
+                    <div style={{ fontSize: 13, color: COLORS.inkSoft }}>
                       {level?.name} {b.status === "waitlist" && <span style={{ color: COLORS.goldText, fontWeight: 700 }}>· In lista d&apos;attesa</span>}
                     </div>
                   </div>
@@ -94,7 +118,7 @@ export default function AreaPrenotazioniPage() {
                         ])
                       }
                       title="Aggiungi al calendario"
-                      className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg"
+                      className="flex items-center gap-1.5 text-sm font-semibold px-3 rounded-lg min-h-10"
                       style={{ color: COLORS.primaryDark, border: `1px solid ${COLORS.border}` }}
                     >
                       <Download size={12} /> Calendario
@@ -102,14 +126,14 @@ export default function AreaPrenotazioniPage() {
                     {cancellable ? (
                       <button
                         disabled={pending}
-                        onClick={() => handleCancel(b.classId)}
-                        className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg"
+                        onClick={() => askCancel({ classId: b.classId, title, date: b.date, time: b.time, waitlist: b.status === "waitlist" })}
+                        className="flex items-center gap-1.5 text-sm font-semibold px-3 rounded-lg min-h-10"
                         style={{ color: COLORS.danger, border: `1px solid ${withAlpha(COLORS.danger, 33)}` }}
                       >
-                        <X size={12} /> Cancella
+                        <X size={13} /> Cancella
                       </button>
                     ) : (
-                      <span style={{ fontSize: 11, color: COLORS.inkSoft, fontStyle: "italic" }}>Per cancellare ora, contattaci</span>
+                      <span style={{ fontSize: 13, color: COLORS.inkSoft }}>Non più cancellabile dall&apos;app</span>
                     )}
                   </div>
                 </div>
@@ -135,11 +159,14 @@ export default function AreaPrenotazioniPage() {
                   style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, opacity: pastEvent ? 0.6 : 1 }}
                 >
                   <div>
-                    <div style={{ fontSize: 13.5, fontWeight: 600 }}>
-                      {b.date} · {b.time} — {b.eventName}
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>
+                      {b.eventName}
                       {b.plusOne && <span style={{ fontWeight: 500, color: COLORS.inkSoft }}> · +1 {b.plusOneName}</span>}
                     </div>
-                    <div style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+                    <div style={{ fontSize: 14 }}>
+                      {formatDateLong(b.date)}, ore {b.time}
+                    </div>
+                    <div style={{ fontSize: 13, color: COLORS.inkSoft }}>
                       {pastEvent ? (
                         <span style={{ fontStyle: "italic" }}>
                           Evento passato
@@ -158,12 +185,12 @@ export default function AreaPrenotazioniPage() {
                   </div>
                   {!pastEvent &&
                     (b.cancellationDisabled ? (
-                      <span style={{ fontSize: 11, color: COLORS.inkSoft, fontStyle: "italic" }}>Per cancellare ora, contattaci</span>
+                      <span style={{ fontSize: 13, color: COLORS.inkSoft }}>Non cancellabile dall&apos;app</span>
                     ) : (
                       <button
                         disabled={pending}
                         onClick={() => setConfirmCancelEvent(b)}
-                        className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg"
+                        className="flex items-center gap-1.5 text-sm font-semibold px-3 rounded-lg min-h-10"
                         style={{ color: COLORS.danger, border: `1px solid ${withAlpha(COLORS.danger, 33)}` }}
                       >
                         <X size={12} /> Cancella
@@ -187,13 +214,16 @@ export default function AreaPrenotazioniPage() {
           <div className="flex flex-col gap-2">
             {myPackages.map((p) => {
               const debt = p.price - p.paidAmount;
+              const booked = Math.max(0, p.size - p.used - p.remaining);
               return (
                 <div key={p.id} className="p-3 rounded-xl" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600 }} className="mb-1">
-                    {p.used}/{p.size} lezioni svolte · {p.remaining} disponibili
+                  <div style={{ fontSize: 15, fontWeight: 600 }} className="mb-0.5">
+                    {p.remaining === 1 ? "Ti resta 1 classe" : `Ti restano ${p.remaining} classi`} su {p.size}
                   </div>
-                  <div style={{ fontSize: 12, color: COLORS.inkSoft }}>Assegnato il {p.date}</div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: debt > 0 ? COLORS.danger : COLORS.success }} className="mt-1">
+                  <div style={{ fontSize: 13.5, color: COLORS.inkSoft }}>
+                    {p.used} {p.used === 1 ? "svolta" : "svolte"}, {booked} {booked === 1 ? "prenotata" : "prenotate"}. Attivo dal {formatDay(p.date)}.
+                  </div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, color: debt > 0 ? COLORS.danger : COLORS.success }} className="mt-1">
                     {debt > 0 ? `Da saldare ${formatLune(debt)} di ${formatLune(p.price)}` : `Saldato · ${formatLune(p.price)}`}
                   </div>
                 </div>
@@ -208,16 +238,22 @@ export default function AreaPrenotazioniPage() {
           <Moon size={16} color={COLORS.heading} />
           <div style={{ fontFamily: "var(--font-display)", fontSize: 19, fontWeight: 600, color: COLORS.heading }}>Il tuo saldo</div>
         </div>
-        <div className="p-3 rounded-xl mb-2" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
-          <span style={{ fontSize: 14, fontWeight: 700, color: totalOwed > 0 ? COLORS.danger : COLORS.success }}>
-            {totalOwed > 0 ? `Da saldare: ${formatLune(totalOwed)}` : "Nessun saldo in sospeso"}
-          </span>
-          {totalOwed > 0 && myOverdue.total > 0 && (
-            <div style={{ fontSize: 11.5, color: COLORS.inkSoft }} className="mt-0.5">
-              di cui {formatLune(myOverdue.total)} per lezioni o eventi già svolti
-            </div>
+        <div className="p-3.5 rounded-xl mb-2" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
+          <div style={{ fontSize: 17, fontWeight: 700, color: balance.total > 0 ? COLORS.danger : COLORS.success }}>
+            {balance.total > 0 ? `Da saldare ${formatLune(balance.total)}` : balance.total < 0 ? `Hai un credito di ${formatLune(-balance.total)}` : "Nessun saldo in sospeso"}
+          </div>
+          {balance.parts.length > 0 && (
+            <dl className="mt-1.5">
+              {balance.parts.map((x) => (
+                <div key={x.label} className="flex justify-between gap-3 py-1" style={{ fontSize: 14, borderTop: `1px solid ${COLORS.border}` }}>
+                  <dt style={{ color: COLORS.inkSoft }}>{x.label}</dt>
+                  <dd style={{ fontWeight: 600 }}>{formatLune(x.amount)}</dd>
+                </div>
+              ))}
+            </dl>
           )}
         </div>
+        <p style={{ fontSize: 13, color: COLORS.inkSoft, lineHeight: 1.5 }}>Le lune sono l&apos;unità con cui segniamo le classi in ima yoga, al posto dei prezzi.</p>
       </div>
 
       {pastBookings.length > 0 && (
@@ -249,7 +285,7 @@ export default function AreaPrenotazioniPage() {
                     style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderLeft: owed > 0 ? `3px solid ${COLORS.goldText}` : undefined }}
                   >
                     <div style={{ fontSize: 12.5, fontWeight: 600 }}>
-                      {b.date} · {b.time} — {title}
+                      {formatDateShort(b.date)}, {b.time} · {title}
                     </div>
                     <div style={{ fontSize: 11, color: COLORS.inkSoft }}>
                       {level?.name}
@@ -264,41 +300,20 @@ export default function AreaPrenotazioniPage() {
       )}
 
       {confirmCancelEvent && (
-        <div
-          className="fixed inset-0 flex items-center justify-center p-4"
-          style={{ background: "rgba(74,58,115,0.35)", zIndex: 50 }}
-          onMouseDown={(e) => e.target === e.currentTarget && setConfirmCancelEvent(null)}
+        <ConfirmDialog
+          title="Cancellare la prenotazione?"
+          confirmLabel="Cancella prenotazione"
+          cancelLabel="Torna indietro"
+          pending={pending}
+          onClose={() => setConfirmCancelEvent(null)}
+          onConfirm={() => {
+            const eventId = confirmCancelEvent.eventId;
+            setConfirmCancelEvent(null);
+            handleCancelEvent(eventId);
+          }}
         >
-          <div className="w-full p-5" style={{ maxWidth: 360, background: COLORS.card, borderRadius: 18, boxShadow: "0 16px 44px rgba(74,58,115,0.16)" }}>
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }} className="mb-1">
-              Cancellare la prenotazione?
-            </div>
-            <div style={{ fontSize: 13, color: COLORS.inkSoft }} className="mb-4">
-              {confirmCancelEvent.eventName} — {confirmCancelEvent.date} · {confirmCancelEvent.time}. L&apos;azione non può essere annullata.
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setConfirmCancelEvent(null)}
-                className="px-3 py-2 rounded-lg text-sm font-medium"
-                style={{ border: `1px solid ${COLORS.border}` }}
-              >
-                Torna indietro
-              </button>
-              <button
-                disabled={pending}
-                onClick={() => {
-                  const eventId = confirmCancelEvent.eventId;
-                  setConfirmCancelEvent(null);
-                  handleCancelEvent(eventId);
-                }}
-                className="px-3 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-60"
-                style={{ background: COLORS.danger }}
-              >
-                Cancella prenotazione
-              </button>
-            </div>
-          </div>
-        </div>
+          {confirmCancelEvent.eventName}, {formatDateLong(confirmCancelEvent.date).toLowerCase()} alle {confirmCancelEvent.time}. L&apos;azione non può essere annullata.
+        </ConfirmDialog>
       )}
     </div>
   );

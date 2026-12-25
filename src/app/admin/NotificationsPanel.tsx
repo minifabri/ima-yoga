@@ -104,10 +104,10 @@ export function NotificationsPanel({
               minWidth: 16,
               height: 16,
               padding: "0 3px",
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: 700,
               lineHeight: 1,
-              background: COLORS.danger,
+              background: COLORS.dangerFill,
               color: "#fff",
             }}
           >
@@ -136,7 +136,7 @@ export function NotificationsPanel({
               <button
                 onClick={onMarkAllRead}
                 className="flex items-center gap-1"
-                style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.primary }}
+                style={{ fontSize: 12, fontWeight: 600, color: COLORS.primary }}
               >
                 <Check size={12} /> Segna tutte come lette
               </button>
@@ -168,12 +168,12 @@ export function NotificationsPanel({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span style={{ fontSize: 12.5, fontWeight: 700, color: COLORS.ink }}>{n.title}</span>
-                        {!n.read && <span className="flex-shrink-0 rounded-full" style={{ width: 6, height: 6, background: COLORS.primary }} />}
+                        {!n.read && <span className="flex-shrink-0 rounded-full" style={{ width: 6, height: 6, background: COLORS.primaryFill }} />}
                       </div>
                       <div style={{ fontSize: 12.5, color: COLORS.inkSoft }} className="line-clamp-2">
                         {n.message}
                       </div>
-                      <div style={{ fontSize: 10.5, color: COLORS.inkSoft }} className="mt-0.5">
+                      <div style={{ fontSize: 12, color: COLORS.inkSoft }} className="mt-0.5">
                         {formatWhen(n.createdAt)}
                       </div>
                     </div>

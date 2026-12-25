@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { formatDateLong } from "@/lib/dates";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { COLORS } from "./colors";
 import { dateKey, genId } from "./utils";
-import { Modal } from "./ui";
+import { ConfirmDialog } from "./ui";
+import { DaySheet } from "./DaySheet";
 import { CalendarView } from "./CalendarView";
 import { ClassFormModal } from "./ClassFormModal";
 import { PersonalClassFormModal } from "./PersonalClassFormModal";
@@ -64,6 +65,19 @@ export function CalendarContent() {
   const [classModal, setClassModal] = useState<ClassModalState>(null);
   const [personalClassModal, setPersonalClassModal] = useState<PersonalClassModalState>(null);
   const [confirmDeleteClass, setConfirmDeleteClass] = useState<string | null>(null);
+  const [daySheet, setDaySheet] = useState<Date | null>(null);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+
+  // Arrivo da "Oggi" (?data=…&classe=…): apre subito la scheda di quella classe.
+  const linkedId = searchParams.get("classe");
+  const [openedLink, setOpenedLink] = useState<string | null>(null);
+  if (linkedId !== openedLink) {
+    setOpenedLink(linkedId);
+    const linked = linkedId ? classes.find((c) => c.id === linkedId) : undefined;
+    if (linked?.isIndividual) setPersonalClassModal({ mode: "edit", classItem: linked });
+    else if (linked) setClassModal({ mode: "edit", classItem: linked });
+  }
 
   useEffect(() => {
     db.fetchEvents(supabase).then(setEvents).catch(() => {});
@@ -71,9 +85,10 @@ export function CalendarContent() {
 
   useEffect(() => {
     const monthKey = dateKey(viewDate);
-    if (searchParams.get("data") === monthKey) return;
+    if (searchParams.get("data") === monthKey && !searchParams.get("classe")) return;
     const params = new URLSearchParams(searchParams.toString());
     params.set("data", monthKey);
+    params.delete("classe");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewDate, pathname]);
@@ -92,7 +107,7 @@ export function CalendarContent() {
     const todayStr = dateKey(new Date());
     const upcoming = [...classes].filter((c) => c.date >= todayStr).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     if (upcoming.length === 0) {
-      showToast("Nessuna lezione futura in programma.");
+      showToast("Nessuna classe futura in programma.");
       return;
     }
     const [y, m] = upcoming[0].date.split("-").map(Number);
@@ -106,8 +121,38 @@ export function CalendarContent() {
   function pasteClass(dateStr: string) {
     if (!clipboard) return;
     const item: ClassItem = { id: genId(), date: dateStr, ...clipboard, published: false, clientIds: [], waitlistIds: [], payments: {}, isIndividual: false, personalClientId: null };
-    saveClassItem(item);
-    showToast("Classe incollata.");
+    saveClassItem(item)
+      .then(() => showToast("Classe incollata come bozza."))
+      .catch(() => showToast("Errore, la classe non è stata incollata."));
+  }
+
+  // Classe nuova ripetuta ogni settimana: la prima con gli iscritti scelti, le
+  // altre vuote. Se una non si salva si dice quante mancano, senza rifare le altre.
+  async function saveWithRepeats(item: ClassItem, repeatWeeks: number) {
+    await saveClassItem(item);
+    setClassModal(null);
+    let failed = 0;
+    for (let w = 1; w < repeatWeeks; w++) {
+      const [y, m, d] = item.date.split("-").map(Number);
+      const copy: ClassItem = { ...item, id: genId(), date: dateKey(new Date(y, m - 1, d + 7 * w)), clientIds: [], waitlistIds: [], payments: {} };
+      await saveClassItem(copy).catch(() => failed++);
+    }
+    if (failed > 0) showToast(`Errore, ${failed} classi su ${repeatWeeks} non sono state create. Controlla le ultime settimane.`);
+    else showToast(repeatWeeks > 1 ? `${repeatWeeks} classi create.` : "Classe salvata.");
+  }
+
+  const today = dateKey(new Date());
+  const monthDrafts = classes.filter((c) => {
+    const [y, m] = c.date.split("-").map(Number);
+    return !c.published && !c.isIndividual && c.date >= today && y === viewDate.getFullYear() && m === viewDate.getMonth() + 1;
+  });
+  async function publishDrafts() {
+    setPublishing(true);
+    let failed = 0;
+    for (const c of monthDrafts) await saveClassItem({ ...c, published: true }).catch(() => failed++);
+    setPublishing(false);
+    setConfirmPublish(false);
+    showToast(failed > 0 ? `Errore, ${failed} classi non sono state pubblicate.` : monthDrafts.length === 1 ? "Classe pubblicata." : `${monthDrafts.length} classi pubblicate.`);
   }
   function openClass(classItem: ClassItem) {
     if (classItem.isIndividual) setPersonalClassModal({ mode: "edit", classItem });
@@ -132,7 +177,50 @@ export function CalendarContent() {
         onMoveClass={moveClass}
         onPasteClass={pasteClass}
         onOpenEvents={() => router.push("/admin/eventi")}
+        onOpenDay={setDaySheet}
+        draftCount={monthDrafts.length}
+        onPublishDrafts={() => setConfirmPublish(true)}
       />
+
+      {daySheet && (
+        <DaySheet
+          title={formatDateLong(dateKey(daySheet))}
+          classes={classesByDay[dateKey(daySheet)] || []}
+          typeById={typeById}
+          clientById={clientById}
+          canPaste={!!clipboard}
+          onClose={() => setDaySheet(null)}
+          onOpenClass={(c) => {
+            setDaySheet(null);
+            openClass(c);
+          }}
+          onAddClass={() => {
+            setClassModal({ mode: "new", date: daySheet });
+            setDaySheet(null);
+          }}
+          onAddPersonalClass={() => {
+            setPersonalClassModal({ mode: "new", date: daySheet });
+            setDaySheet(null);
+          }}
+          onPaste={() => {
+            pasteClass(dateKey(daySheet));
+            setDaySheet(null);
+          }}
+        />
+      )}
+
+      {confirmPublish && (
+        <ConfirmDialog
+          title={monthDrafts.length === 1 ? "Pubblicare 1 bozza?" : `Pubblicare ${monthDrafts.length} bozze?`}
+          confirmLabel={publishing ? "Pubblico…" : "Pubblica"}
+          tone="primary"
+          pending={publishing}
+          onConfirm={publishDrafts}
+          onClose={() => !publishing && setConfirmPublish(false)}
+        >
+          Le classi di questo mese diventano visibili ai clienti, che possono ricevere l&apos;avviso delle nuove classi.
+        </ConfirmDialog>
+      )}
 
       {classModal && (
         <ClassFormModal
@@ -146,10 +234,7 @@ export function CalendarContent() {
           defaultCapacity={settings.capacity}
           singleClassPrice={settings.singleClassPrice}
           onClose={() => setClassModal(null)}
-          onSave={(item) => {
-            saveClassItem(item);
-            setClassModal(null);
-          }}
+          onSave={saveWithRepeats}
           onDelete={(id) => setConfirmDeleteClass(id)}
           onAddClient={upsertClient}
           onOpenSettings={() => {
@@ -168,9 +253,10 @@ export function CalendarContent() {
           defaultTime={settings.time}
           singleClassPrice={settings.singleClassPrice}
           onClose={() => setPersonalClassModal(null)}
-          onSave={(item) => {
-            saveClassItem(item);
+          onSave={async (item) => {
+            await saveClassItem(item);
             setPersonalClassModal(null);
+            showToast("Classe salvata.");
           }}
           onDelete={(id) => setConfirmDeleteClass(id)}
           onAddClient={upsertClient}
@@ -178,31 +264,19 @@ export function CalendarContent() {
       )}
 
       {confirmDeleteClass && (
-        <Modal onClose={() => setConfirmDeleteClass(null)} width={360}>
-          <div className="p-5">
-            <div className="font-semibold mb-1">Eliminare questa classe?</div>
-            <div style={{ fontSize: 13, color: COLORS.inkSoft }} className="mb-4">
-              L&apos;azione non può essere annullata. Le prenotazioni associate andranno perse.
-            </div>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setConfirmDeleteClass(null)} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
-                Annulla
-              </button>
-              <button
-                onClick={() => {
-                  deleteClassItem(confirmDeleteClass);
-                  setClassModal(null);
-                  setPersonalClassModal(null);
-                  setConfirmDeleteClass(null);
-                }}
-                className="px-3 py-2 rounded-lg text-sm font-medium text-white"
-                style={{ background: COLORS.danger }}
-              >
-                Elimina
-              </button>
-            </div>
-          </div>
-        </Modal>
+        <ConfirmDialog
+          title="Eliminare questa classe?"
+          confirmLabel="Elimina"
+          onClose={() => setConfirmDeleteClass(null)}
+          onConfirm={() => {
+            deleteClassItem(confirmDeleteClass);
+            setClassModal(null);
+            setPersonalClassModal(null);
+            setConfirmDeleteClass(null);
+          }}
+        >
+          L&apos;azione non può essere annullata. Le prenotazioni associate andranno perse.
+        </ConfirmDialog>
       )}
     </>
   );

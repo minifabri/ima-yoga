@@ -50,7 +50,7 @@ export default async function AreaLayout({ children }: LayoutProps<"/area">) {
             <a href="/termini" style={{ color: "var(--primary-dark)", fontWeight: 600 }}>Termini del servizio</a>.
           </div>
           <form action={confirmMyAge} className="mb-3">
-            <button type="submit" className="w-full py-2.5 rounded-lg text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>
+            <button type="submit" className="w-full py-2.5 rounded-lg text-sm font-semibold text-white" style={{ background: "var(--primary-fill)" }}>
               Ho almeno 16 anni
             </button>
           </form>

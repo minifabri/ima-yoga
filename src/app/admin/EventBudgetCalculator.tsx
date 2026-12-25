@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Plus, Trash2, AlertCircle, Link2, Unlink } from "lucide-react";
+import { formatDay } from "@/lib/dates";
 import { COLORS, withAlpha } from "./colors";
-import { Field, inputStyle } from "./ui";
+import { Field, inputStyle, useConfirm } from "./ui";
 import { saveEventBudget, deleteEventBudget } from "./data";
 import { formatLune, formatLuneRounded } from "./utils";
 import type { BudgetLineItem, EventBudget, EventItem } from "./types";
@@ -73,7 +74,7 @@ function ToggleGroup<T extends string>({ value, onChange, options }: { value: T;
           type="button"
           onClick={() => onChange(val)}
           className="px-2 py-1"
-          style={{ fontSize: 11, fontWeight: 600, background: value === val ? COLORS.primary : "transparent", color: value === val ? "#fff" : COLORS.inkSoft }}
+          style={{ fontSize: 11, fontWeight: 600, background: value === val ? COLORS.primaryFill : "transparent", color: value === val ? "#fff" : COLORS.inkSoft }}
         >
           {label}
         </button>
@@ -97,7 +98,7 @@ function ScenarioTable({ items, days, ticketPrice, totals }: { items: BudgetLine
       <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 420, fontSize: 12.5 }}>
         <thead>
           <tr>
-            <th style={{ textAlign: "left", padding: "6px 8px", color: COLORS.inkSoft, fontSize: 10.5, textTransform: "uppercase", borderBottom: `1px solid ${COLORS.border}` }}>
+            <th style={{ textAlign: "left", padding: "6px 8px", color: COLORS.inkSoft, fontSize: 12, textTransform: "uppercase", borderBottom: `1px solid ${COLORS.border}` }}>
               Partecipanti \ Prezzo
             </th>
             {priceCols.map((price) => (
@@ -286,7 +287,7 @@ function ProfitChart({ items, days, ticketPrice, totals }: { items: BudgetLineIt
       <canvas ref={canvasRef} style={{ width: "100%", height: 200, display: "block" }} />
       <div className="flex items-center gap-3 flex-wrap mt-2" style={{ fontSize: 11, color: COLORS.inkSoft }}>
         <span className="flex items-center gap-1.5">
-          <span style={{ width: 10, height: 2, background: COLORS.primary, display: "inline-block" }} /> Guadagno
+          <span style={{ width: 10, height: 2, background: COLORS.primaryFill, display: "inline-block" }} /> Guadagno
         </span>
         <span className="flex items-center gap-1.5">
           <span style={{ width: 10, height: 2, background: COLORS.inkSoft, display: "inline-block", opacity: 0.6 }} /> Pareggio
@@ -318,6 +319,7 @@ export function EventBudgetCalculator({
   onDeleted?: (id: string) => void;
   onClose?: () => void;
 }) {
+  const { ask, dialog } = useConfirm();
   const startEventId = budget ? budget.eventId : initialEvent?.id ?? null;
   const startEvent = events.find((e) => e.id === startEventId) || initialEvent || null;
 
@@ -388,6 +390,7 @@ export function EventBudgetCalculator({
 
   return (
     <div>
+      {dialog}
       <div className="mb-4">
         <Field label="Nome del conto">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Es. Ritiro estate 2026" style={inputStyle} />
@@ -395,13 +398,13 @@ export function EventBudgetCalculator({
       </div>
 
       <div className="mb-4">
-        <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Evento collegato</div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Evento collegato</div>
         {linkedEvent ? (
           <div className="flex items-center gap-2 flex-wrap">
             <span className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg" style={{ fontSize: 12.5, border: `1px solid ${withAlpha(COLORS.primary, 33)}`, color: COLORS.primaryDark }}>
-              <Link2 size={13} /> {linkedEvent.name} · {linkedEvent.date}
+              <Link2 size={13} /> {linkedEvent.name} · {formatDay(linkedEvent.date)}
             </span>
-            <button onClick={() => setEventId(null)} className="flex items-center gap-1 px-2 py-1.5 rounded-lg" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+            <button onClick={() => setEventId(null)} className="flex items-center gap-1 px-2 py-1.5 rounded-lg" style={{ fontSize: 12, color: COLORS.inkSoft }}>
               <Unlink size={12} /> Scollega
             </button>
           </div>
@@ -410,7 +413,7 @@ export function EventBudgetCalculator({
             <option value="">Nessun evento — conto libero</option>
             {pickableEvents.map((ev) => (
               <option key={ev.id} value={ev.id}>
-                {ev.name} · {ev.date}
+                {ev.name} · {formatDay(ev.date)}
               </option>
             ))}
           </select>
@@ -515,7 +518,7 @@ export function EventBudgetCalculator({
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           {budget && (
-            <button onClick={handleDelete} disabled={saving} className="text-sm font-medium px-1" style={{ color: COLORS.danger }}>
+            <button onClick={() => ask({ title: "Eliminare questi conti?", onConfirm: handleDelete })} disabled={saving} className="text-sm font-medium px-1" style={{ color: COLORS.danger }}>
               Elimina conto
             </button>
           )}
@@ -526,7 +529,7 @@ export function EventBudgetCalculator({
               Chiudi
             </button>
           )}
-          <button onClick={handleSave} disabled={saving} className="px-3 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: COLORS.primary }}>
+          <button onClick={handleSave} disabled={saving} className="px-3 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: COLORS.primaryFill }}>
             {saving ? "Salvataggio…" : "Salva conto"}
           </button>
         </div>

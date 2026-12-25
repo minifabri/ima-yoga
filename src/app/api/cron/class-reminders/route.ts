@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   let adminPush: Awaited<ReturnType<typeof sendTomorrowClassesPush>> | undefined;
   if (!onlyToday) {
     adminPush = await sendTomorrowClassesPush(adminClient).catch((err) => ({ classes: 0, sent: 0, error: String(err) }));
-    if (adminPush.error) console.error(`[${jobName}] push lezioni di domani:`, adminPush.error);
+    if (adminPush.error) console.error(`[${jobName}] push classi di domani:`, adminPush.error);
 
     // Tempi di conservazione dell'informativa privacy (IP nei log 12 mesi,
     // statistiche visite 25 mesi): indipendente dall'esito dei promemoria.

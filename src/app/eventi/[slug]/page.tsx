@@ -69,7 +69,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               <Link
                 href={`/login?next=${encodeURIComponent(`/eventi/${slug}`)}`}
                 className="inline-block mt-3 px-4 py-2 rounded-lg text-sm font-semibold text-white"
-                style={{ background: "var(--primary)" }}
+                style={{ background: "var(--primary-fill)" }}
               >
                 Accedi
               </Link>

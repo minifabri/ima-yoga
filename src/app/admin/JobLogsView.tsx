@@ -30,10 +30,10 @@ const ROME_DATE_KEY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome"
 // solo lezioni di oggi per chi si iscrive dopo il giro serale di ieri). Se
 // in futuro si aggiungono altri cron in vercel.json, vanno replicati qui.
 const SCHEDULED_JOBS: { jobName: string; label: string; utcHour: number; utcMinute: number; onlyToday: boolean }[] = [
-  { jobName: "class-reminders", label: "Promemoria lezioni", utcHour: 16, utcMinute: 0, onlyToday: false },
+  { jobName: "class-reminders", label: "Promemoria classi", utcHour: 16, utcMinute: 0, onlyToday: false },
   {
     jobName: "class-reminders-same-day",
-    label: "Promemoria lezioni (stesso giorno)",
+    label: "Promemoria classi (stesso giorno)",
     utcHour: 9,
     utcMinute: 0,
     onlyToday: true,
@@ -86,7 +86,7 @@ export function JobLogsView({ supabase }: { supabase: SupabaseClient }) {
       </div>
 
       <div className="mb-4" style={{ fontSize: 12.5, color: COLORS.inkSoft }}>
-        Storico delle esecuzioni dei job automatici (es. promemoria lezione), con l&apos;esito di ognuna. Resta qui
+        Storico delle esecuzioni dei job automatici (es. promemoria classe), con l&apos;esito di ognuna. Resta qui
         anche quando i log di Vercel sono già scaduti.
       </div>
 
@@ -109,12 +109,12 @@ export function JobLogsView({ supabase }: { supabase: SupabaseClient }) {
                 </div>
                 {runState?.result &&
                   (runState.result.ok ? (
-                    <div className="mt-1" style={{ fontSize: 11.5, color: COLORS.success }}>
+                    <div className="mt-1" style={{ fontSize: 12, color: COLORS.success }}>
                       Fatto: {runState.result.sent ?? 0} inviat{(runState.result.sent ?? 0) === 1 ? "o" : "i"} ·{" "}
                       {runState.result.skipped ?? 0} saltat{(runState.result.skipped ?? 0) === 1 ? "o" : "i"}.
                     </div>
                   ) : (
-                    <div className="mt-1" style={{ fontSize: 11.5, color: COLORS.danger }}>
+                    <div className="mt-1" style={{ fontSize: 12, color: COLORS.danger }}>
                       {runState.result.error || "Esecuzione non riuscita."}
                     </div>
                   ))}
@@ -124,7 +124,7 @@ export function JobLogsView({ supabase }: { supabase: SupabaseClient }) {
                 onClick={() => handleRunNow(job)}
                 disabled={runState?.running}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0 disabled:opacity-50"
-                style={{ background: COLORS.primary, color: "#FFF" }}
+                style={{ background: COLORS.primaryFill, color: "#FFF" }}
               >
                 <Play size={12} /> {runState?.running ? "Invio…" : "Esegui ora"}
               </button>
@@ -163,7 +163,7 @@ export function JobLogsView({ supabase }: { supabase: SupabaseClient }) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="flex items-center gap-1.5 flex-wrap" style={{ fontSize: 13.5, fontWeight: 600 }}>
                     {log.jobName}
-                    <span style={{ fontSize: 11.5, fontWeight: 400, color: COLORS.inkSoft }}>
+                    <span style={{ fontSize: 12, fontWeight: 400, color: COLORS.inkSoft }}>
                       · {fmtDateTime.format(new Date(log.startedAt))}
                     </span>
                   </div>

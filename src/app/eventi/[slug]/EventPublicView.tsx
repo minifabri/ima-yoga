@@ -250,14 +250,14 @@ export function EventPublicView({
           {past ? (
             <span
               className="inline-flex items-center gap-1.5 rounded-full"
-              style={{ fontSize: 11.5, fontWeight: 700, color: COLORS.inkSoft, background: COLORS.subtle, padding: "5px 12px" }}
+              style={{ fontSize: 12, fontWeight: 700, color: COLORS.inkSoft, background: COLORS.subtle, padding: "5px 12px" }}
             >
               Evento passato
             </span>
           ) : (
             <span
               className="inline-flex items-center gap-1.5 rounded-full"
-              style={{ fontSize: 11.5, fontWeight: 700, color: availabilityTextColor, background: withAlpha(availabilityColor, 14), padding: "5px 12px" }}
+              style={{ fontSize: 12, fontWeight: 700, color: availabilityTextColor, background: withAlpha(availabilityColor, 14), padding: "5px 12px" }}
             >
               <Users size={13} /> {availabilityLabel}
               {waitlistCount > 0 && <span style={{ opacity: 0.85 }}>· {waitlistCount} in lista d&apos;attesa</span>}
@@ -348,7 +348,7 @@ export function EventPublicView({
               disabled={submitting}
               onClick={handleBookRegistered}
               className="w-full py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-              style={{ background: COLORS.primary }}
+              style={{ background: COLORS.primaryFill }}
             >
               {submitting ? "Confermo…" : "Conferma prenotazione"}
             </button>
@@ -367,7 +367,7 @@ export function EventPublicView({
             {event.allowPlusOne && (
               <PlusOneFields plusOne={plusOne} setPlusOne={setPlusOne} plusOneName={plusOneName} setPlusOneName={setPlusOneName} />
             )}
-            <div className="mb-3" style={{ fontSize: 11.5, color: COLORS.inkSoft, lineHeight: 1.5 }}>
+            <div className="mb-3" style={{ fontSize: 12, color: COLORS.inkSoft, lineHeight: 1.5 }}>
               Usiamo nome ed email solo per gestire questa prenotazione e scriverti sull&apos;evento.{" "}
               <Link href="/privacy" style={{ textDecoration: "underline" }}>Informativa privacy</Link>
             </div>
@@ -381,7 +381,7 @@ export function EventPublicView({
                 disabled={submitting}
                 onClick={handleBookGuest}
                 className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-                style={{ background: COLORS.primary }}
+                style={{ background: COLORS.primaryFill }}
               >
                 {submitting ? "Confermo…" : "Conferma prenotazione"}
               </button>
@@ -396,7 +396,7 @@ export function EventPublicView({
               <Link
                 href={`/login${nextParam}`}
                 className="w-full py-2.5 rounded-lg text-sm font-semibold text-white text-center"
-                style={{ background: COLORS.primary }}
+                style={{ background: COLORS.primaryFill }}
               >
                 Accedi
               </Link>
@@ -446,7 +446,7 @@ export function EventPublicView({
                 disabled={submitting}
                 onClick={handleCancelRegistered}
                 className="px-3 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-60"
-                style={{ background: COLORS.danger }}
+                style={{ background: COLORS.dangerFill }}
               >
                 Cancella prenotazione
               </button>

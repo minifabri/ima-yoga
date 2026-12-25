@@ -230,7 +230,7 @@ export function PoseBulkImportModal({
               e.target.value = "";
             }}
           />
-          <span style={{ fontSize: 11.5, color: COLORS.inkSoft }}>oppure incolla il contenuto qui sotto</span>
+          <span style={{ fontSize: 12, color: COLORS.inkSoft }}>oppure incolla il contenuto qui sotto</span>
         </div>
 
         <textarea
@@ -302,7 +302,7 @@ export function PoseBulkImportModal({
             onClick={handleConfirm}
             disabled={!parsed || validRows.length === 0 || importing}
             className="px-3 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-            style={{ background: COLORS.primary }}
+            style={{ background: COLORS.primaryFill }}
           >
             {importing ? "Importazione…" : `Importa ${validRows.length || ""} posizioni`}
           </button>

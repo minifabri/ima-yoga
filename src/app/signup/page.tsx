@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useActionState, useEffect, useMemo, useState } from "react";
+import { Suspense, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { signup, type SignupState } from "@/app/actions";
 import { GoogleSignInButton } from "@/app/GoogleSignInButton";
+import { PasswordInput } from "@/app/PasswordInput";
 import { createClient } from "@/lib/supabase/client";
 import { trackPageView } from "@/lib/track";
 
@@ -30,8 +31,18 @@ export default function SignupPage() {
   const [state, formAction, pending] = useActionState(signup, initialState);
   const supabase = useMemo(() => createClient(), []);
   // La dichiarazione sull'età vale anche per la registrazione con Google:
-  // il pulsante resta disattivo finché non è spuntata.
+  // senza la casella spuntata nessuno dei due pulsanti procede.
   const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [ageMissing, setAgeMissing] = useState(false);
+  const ageRef = useRef<HTMLInputElement>(null);
+  // Pulsanti sempre attivi: se manca la casella lo si dice, invece di lasciarli
+  // spenti senza una spiegazione.
+  function requireAge(e: { preventDefault: () => void }) {
+    if (ageConfirmed) return;
+    e.preventDefault();
+    setAgeMissing(true);
+    ageRef.current?.focus();
+  }
   useEffect(() => {
     trackPageView(supabase, "/signup");
   }, [supabase]);
@@ -60,24 +71,35 @@ export default function SignupPage() {
             <label className="flex items-start gap-2 mb-4" style={checkboxLabelStyle}>
               <input
                 type="checkbox"
+                ref={ageRef}
                 checked={ageConfirmed}
-                onChange={(e) => setAgeConfirmed(e.target.checked)}
-                style={{ marginTop: 2 }}
+                onChange={(e) => {
+                  setAgeConfirmed(e.target.checked);
+                  setAgeMissing(false);
+                }}
+                aria-invalid={ageMissing}
+                aria-describedby={ageMissing ? "age-missing" : undefined}
+                style={{ marginTop: 2, width: 18, height: 18, flexShrink: 0 }}
               />
               <span>
                 Dichiaro di avere almeno 16 anni <span style={{ color: "var(--danger)" }}>*</span>
+                {ageMissing && (
+                  <span id="age-missing" role="alert" className="block" style={{ color: "var(--danger)", fontWeight: 600 }}>
+                    Spunta questa casella per continuare.
+                  </span>
+                )}
               </span>
             </label>
             <div className="mb-4">
-              <GoogleSignInButton label="Registrati con Google" disabled={!ageConfirmed} />
+              <GoogleSignInButton label="Registrati con Google" onSubmit={requireAge} />
             </div>
             <div className="flex items-center gap-3 mb-4" style={{ color: "var(--ink-soft)" }}>
               <div className="flex-1 h-px" style={{ background: "var(--border)" }} />
-              <span style={{ fontSize: 11.5 }}>oppure</span>
+              <span style={{ fontSize: 12 }}>oppure</span>
               <div className="flex-1 h-px" style={{ background: "var(--border)" }} />
             </div>
 
-            <form action={formAction} className="flex flex-col gap-3">
+            <form action={formAction} onSubmit={requireAge} className="flex flex-col gap-3">
             <input type="hidden" name="age_confirmed" value={ageConfirmed ? "on" : ""} />
             <Suspense fallback={null}>
               <NextField />
@@ -92,8 +114,7 @@ export default function SignupPage() {
               <input type="email" name="email" required autoComplete="email" style={inputStyle} />
             </Field>
             <Field label="Password">
-              <input
-                type="password"
+              <PasswordInput
                 name="password"
                 required
                 minLength={6}
@@ -103,7 +124,7 @@ export default function SignupPage() {
             </Field>
 
             <label className="flex items-start gap-2" style={checkboxLabelStyle}>
-              <input type="checkbox" name="marketing_emails" style={{ marginTop: 2 }} />
+              <input type="checkbox" name="marketing_emails" style={{ marginTop: 2, width: 18, height: 18, flexShrink: 0 }} />
               <span>
                 Voglio ricevere email su nuove classi, eventi e sondaggi di ima yoga (facoltativo, puoi disiscriverti quando vuoi)
               </span>
@@ -117,9 +138,9 @@ export default function SignupPage() {
 
             <button
               type="submit"
-              disabled={pending || !ageConfirmed}
+              disabled={pending}
               className="mt-1 py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-              style={{ background: "var(--primary)" }}
+              style={{ background: "var(--primary-fill)" }}
             >
               {pending ? "Creazione account…" : "Registrati"}
             </button>
@@ -151,21 +172,20 @@ export default function SignupPage() {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 4 }}>{label}</div>
       {children}
     </label>
   );
 }
 
-const checkboxLabelStyle: React.CSSProperties = { fontSize: 12, lineHeight: 1.45, color: "var(--ink-soft)", cursor: "pointer" };
+const checkboxLabelStyle: React.CSSProperties = { fontSize: 13.5, lineHeight: 1.45, color: "var(--ink-soft)", cursor: "pointer" };
 
 const inputStyle: React.CSSProperties = {
   width: "100%",
   border: "1px solid var(--border)",
   borderRadius: 9,
-  padding: "8px 10px",
-  fontSize: 13,
+  padding: "10px 12px",
+  fontSize: 16,
   background: "var(--bg)",
   color: "var(--ink)",
-  outline: "none",
 };

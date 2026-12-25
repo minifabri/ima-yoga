@@ -5,14 +5,20 @@ import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, Gift, LayoutGr
 import { COLORS, withAlpha } from "@/app/admin/colors";
 import { WEEKDAYS, MONTHS, dateKey, isSameDay } from "@/app/admin/utils";
 import { classTitle } from "@/lib/classTitle";
+import { formatDateLong } from "@/lib/dates";
 import { availabilityLabel, formatEventDate, isPastClass, typeInitials } from "./helpers";
 import { useArea } from "./AreaShell";
+import { Skeleton, useIsPhone } from "@/app/admin/ui";
 import { IndividualClassRequestCard } from "./IndividualClassRequestCard";
 import type { PublicClass } from "./types";
 
 export function CalendarContent() {
-  const { viewDate, setViewDate, days, classes, typeById, levelById, bookingsOpen, events, setSelected, goToNextClass } = useArea();
-  const [calendarMode, setCalendarMode] = useState<"grid" | "list">("grid");
+  const { viewDate, setViewDate, days, classes, classesReady, typeById, levelById, bookingsOpen, events, setSelected, goToNextClass } = useArea();
+  // Sul telefono si parte dall'elenco: nella griglia non c'è posto per nome e orario.
+  const isPhone = useIsPhone();
+  const [chosenMode, setChosenMode] = useState<"grid" | "list" | null>(null);
+  const calendarMode = chosenMode ?? (isPhone ? "list" : "grid");
+  const [showPast, setShowPast] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
 
   const visibleClasses = useMemo(() => (onlyMine ? classes.filter((c) => c.myStatus) : classes), [classes, onlyMine]);
@@ -22,7 +28,13 @@ export function CalendarContent() {
     Object.values(map).forEach((list) => list.sort((a, b) => a.time.localeCompare(b.time)));
     return map;
   }, [visibleClasses]);
-  const listDays = useMemo(() => days.filter((d) => (classesByDay[dateKey(d)] || []).length > 0), [days, classesByDay]);
+  // Nel mese in corso l'elenco parte da oggi; i giorni passati si aprono a richiesta.
+  const today = new Date();
+  const todayKey = dateKey(today);
+  const isCurrentMonth = viewDate.getMonth() === today.getMonth() && viewDate.getFullYear() === today.getFullYear();
+  const monthDays = days.filter((d) => d.getMonth() === viewDate.getMonth() && (classesByDay[dateKey(d)] || []).length > 0);
+  const pastDays = isCurrentMonth ? monthDays.filter((d) => dateKey(d) < todayKey) : [];
+  const listDays = showPast ? monthDays : monthDays.filter((d) => !pastDays.includes(d));
   // `events` arriva già ordinato per data crescente e filtrato sui prossimi
   // 180 giorni (vedi AreaShell): qui prendiamo i più vicini a prescindere dal
   // mese che si sta sfogliando nel calendario, altrimenti un evento del mese
@@ -43,29 +55,31 @@ export function CalendarContent() {
         <div className="flex items-center gap-1">
           <button
             onClick={() => setViewDate(new Date())}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-medium"
-            style={{ border: `1px solid ${COLORS.border}` }}
+            className="px-3 rounded-lg text-sm font-medium"
+            style={{ minHeight: 40, border: `1px solid ${COLORS.border}` }}
           >
             Oggi
           </button>
           <button
             onClick={goToNextClass}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium mr-1"
-            style={{ border: `1px solid ${COLORS.border}` }}
+            className="flex items-center gap-1 px-3 rounded-lg text-sm font-medium"
+            style={{ minHeight: 40, border: `1px solid ${COLORS.border}` }}
           >
-            <CalendarClock size={13} /> Prossima lezione
+            <CalendarClock size={13} /> Prossima classe
           </button>
           <button
             onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))}
             className="flex items-center justify-center rounded-lg"
-            style={{ width: 34, height: 34, border: `1px solid ${COLORS.border}` }}
+            aria-label="Mese precedente"
+            style={{ width: 40, height: 40, border: `1px solid ${COLORS.border}` }}
           >
             <ChevronLeft size={16} />
           </button>
           <button
             onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))}
             className="flex items-center justify-center rounded-lg"
-            style={{ width: 34, height: 34, border: `1px solid ${COLORS.border}` }}
+            aria-label="Mese successivo"
+            style={{ width: 40, height: 40, border: `1px solid ${COLORS.border}` }}
           >
             <ChevronRight size={16} />
           </button>
@@ -75,16 +89,16 @@ export function CalendarContent() {
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${COLORS.border}` }}>
           <button
-            onClick={() => setCalendarMode("grid")}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium"
-            style={{ background: calendarMode === "grid" ? COLORS.primary : "transparent", color: calendarMode === "grid" ? "#fff" : COLORS.ink }}
+            onClick={() => setChosenMode("grid")}
+            className="flex items-center gap-1.5 px-3 text-sm font-medium"
+            style={{ minHeight: 40, background: calendarMode === "grid" ? COLORS.primaryFill : "transparent", color: calendarMode === "grid" ? "#fff" : COLORS.ink }}
           >
             <LayoutGrid size={13} /> Calendario
           </button>
           <button
-            onClick={() => setCalendarMode("list")}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium"
-            style={{ background: calendarMode === "list" ? COLORS.primary : "transparent", color: calendarMode === "list" ? "#fff" : COLORS.ink }}
+            onClick={() => setChosenMode("list")}
+            className="flex items-center gap-1.5 px-3 text-sm font-medium"
+            style={{ minHeight: 40, background: calendarMode === "list" ? COLORS.primaryFill : "transparent", color: calendarMode === "list" ? "#fff" : COLORS.ink }}
           >
             <List size={13} /> Elenco
           </button>
@@ -92,8 +106,9 @@ export function CalendarContent() {
         <button
           onClick={() => setOnlyMine((v) => !v)}
           aria-pressed={onlyMine}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium"
+          className="flex items-center gap-1.5 px-3 rounded-lg text-sm font-medium"
           style={{
+            minHeight: 40,
             border: `1px solid ${onlyMine ? COLORS.primary : COLORS.border}`,
             background: onlyMine ? withAlpha(COLORS.primary, 12) : "transparent",
             color: onlyMine ? COLORS.primaryDark : COLORS.ink,
@@ -120,7 +135,7 @@ export function CalendarContent() {
                 <span style={{ width: 6, height: 6, borderRadius: 999, background: COLORS.gold, marginTop: 5, flexShrink: 0 }} />
                 <span style={{ fontSize: 12, color: COLORS.ink, lineHeight: 1.45 }}>
                   <strong>{formatEventDate(e.date)}</strong> · {e.name}
-                  {e.location && <span style={{ color: COLORS.inkSoft }}> — {e.location}</span>}
+                  {e.location && <span style={{ color: COLORS.inkSoft }}> · {e.location}</span>}
                 </span>
               </a>
             ))}
@@ -158,12 +173,12 @@ export function CalendarContent() {
                   <div className="sm:hidden flex flex-col flex-1">
                     <span
                       style={{
-                        fontSize: 10.5,
+                        fontSize: 13,
                         fontWeight: isToday ? 700 : 500,
                         color: isToday ? "#fff" : COLORS.ink,
-                        background: isToday ? COLORS.primary : "transparent",
-                        width: 16,
-                        height: 16,
+                        background: isToday ? COLORS.primaryFill : "transparent",
+                        width: 22,
+                        height: 22,
                         borderRadius: 999,
                         display: "flex",
                         alignItems: "center",
@@ -187,7 +202,7 @@ export function CalendarContent() {
                             title={`${c.time} · ${title}`}
                             className="flex flex-col items-center justify-center w-full"
                             style={{
-                              minHeight: 26,
+                              minHeight: 40,
                               padding: "3px 2px",
                               borderRadius: 5,
                               background: withAlpha(color, past ? 6 : 12),
@@ -196,12 +211,12 @@ export function CalendarContent() {
                               opacity: past ? 0.5 : 1,
                             }}
                           >
-                            <span className="flex items-center gap-0.5" style={{ fontSize: 9.5, fontWeight: 800, color: COLORS.ink, letterSpacing: 0.3 }}>
-                              {c.isFree && <Gift size={8} color={COLORS.gold} />}
-                              {c.isPersonal && <User size={8} color={COLORS.primary} />}
+                            <span className="flex items-center gap-0.5" style={{ fontSize: 13, fontWeight: 700, color: COLORS.ink, letterSpacing: 0.3 }}>
+                              {c.isFree && <Gift size={10} color={COLORS.gold} />}
+                              {c.isPersonal && <User size={10} color={COLORS.primary} />}
                               {typeInitials(title)}
                             </span>
-                            <span style={{ width: 5, height: 5, borderRadius: 999, background: avail.color, flexShrink: 0 }} />
+                            <span style={{ width: 7, height: 7, borderRadius: 999, background: avail.color, flexShrink: 0 }} />
                           </button>
                         );
                       })}
@@ -212,10 +227,10 @@ export function CalendarContent() {
                   <div className="hidden sm:flex sm:flex-col sm:flex-1">
                     <span
                       style={{
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: isToday ? 700 : 500,
                         color: isToday ? "#fff" : COLORS.ink,
-                        background: isToday ? COLORS.primary : "transparent",
+                        background: isToday ? COLORS.primaryFill : "transparent",
                         width: 19,
                         height: 19,
                         borderRadius: 999,
@@ -239,7 +254,7 @@ export function CalendarContent() {
                             onClick={() => setSelected(c)}
                             className="text-left truncate"
                             style={{
-                              fontSize: 10.5,
+                              fontSize: 12,
                               padding: "3px 6px",
                               borderRadius: 6,
                               background: withAlpha(color, past ? 6 : 12),
@@ -251,7 +266,7 @@ export function CalendarContent() {
                             <div className="flex items-center gap-1" style={{ fontWeight: 700 }}>
                               {c.time}
                               {c.isFree && <span title="Classe gratuita" className="inline-flex"><Gift size={10} color={COLORS.gold} /></span>}
-                              {c.isPersonal && <span title="Lezione individuale" className="inline-flex"><User size={10} color={COLORS.primary} /></span>}
+                              {c.isPersonal && <span title="Classe individuale" className="inline-flex"><User size={10} color={COLORS.primary} /></span>}
                               {c.playlistUrl && <span title="Con playlist" className="inline-flex"><Music size={10} color={COLORS.primary} /></span>}
                             </div>
                             <div>{classTitle(c.isPersonal, c.typeId, typeById)}</div>
@@ -268,10 +283,27 @@ export function CalendarContent() {
         </>
       ) : (
         <div className="flex flex-col gap-4">
-          {listDays.length === 0 && (
-            <div style={{ fontSize: 13, color: COLORS.inkSoft }} className="px-1">
-              {onlyMine ? "Non hai prenotazioni questo mese." : "Nessuna lezione in programma questo mese."}
-            </div>
+          {pastDays.length > 0 && (
+            <button type="button" onClick={() => setShowPast((v) => !v)} aria-expanded={showPast} className="self-start text-sm font-semibold underline" style={{ minHeight: 40, color: COLORS.primaryDark }}>
+              {showPast ? "Nascondi i giorni passati" : "Mostra i giorni passati"}
+            </button>
+          )}
+          {!classesReady ? (
+            <Skeleton rows={4} />
+          ) : (
+            listDays.length === 0 && (
+              <div style={{ fontSize: 14, color: COLORS.inkSoft }} className="px-1">
+                <div className="mb-2">{onlyMine ? "Non hai prenotazioni in questo periodo." : "Nessuna classe in programma da qui a fine mese."}</div>
+                <button
+                  type="button"
+                  onClick={() => (onlyMine ? setOnlyMine(false) : setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1)))}
+                  className="px-4 rounded-lg text-sm font-semibold text-white"
+                  style={{ minHeight: 44, background: COLORS.primaryFill }}
+                >
+                  {onlyMine ? "Vedi tutte le classi" : "Vai al mese prossimo"}
+                </button>
+              </div>
+            )
           )}
           {listDays.map((d) => {
             const key = dateKey(d);
@@ -280,10 +312,10 @@ export function CalendarContent() {
             return (
               <div key={key}>
                 <div
-                  style={{ fontSize: 11.5, fontWeight: 700, color: isToday ? COLORS.primary : COLORS.inkSoft, textTransform: "capitalize" }}
+                  style={{ fontSize: 13.5, fontWeight: 700, color: isToday ? COLORS.primary : COLORS.inkSoft }}
                   className="mb-1.5"
                 >
-                  {WEEKDAYS[(d.getDay() + 6) % 7]} {d.getDate()} {MONTHS[d.getMonth()].slice(0, 3)}
+                  {formatDateLong(key)}
                   {isToday && " · Oggi"}
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -296,19 +328,19 @@ export function CalendarContent() {
                       <button
                         key={c.id}
                         onClick={() => setSelected(c)}
-                        className="flex items-center justify-between text-left p-2.5 rounded-lg w-full gap-2"
-                        style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderLeft: `3px solid ${color}`, opacity: past ? 0.55 : 1 }}
+                        className="flex items-center justify-between text-left px-3.5 py-2.5 rounded-xl w-full gap-2"
+                        style={{ minHeight: 60, background: COLORS.card, border: `1px solid ${COLORS.border}`, borderLeft: `3px solid ${color}`, opacity: past ? 0.55 : 1 }}
                       >
                         <div>
-                          <div className="flex items-center gap-1" style={{ fontSize: 12.5, fontWeight: 700 }}>
+                          <div className="flex items-center gap-1" style={{ fontSize: 15, fontWeight: 600 }}>
                             {c.time} · {classTitle(c.isPersonal, c.typeId, typeById)}
                             {c.isFree && <span title="Classe gratuita" className="inline-flex"><Gift size={11} color={COLORS.gold} /></span>}
-                            {c.isPersonal && <span title="Lezione individuale" className="inline-flex"><User size={11} color={COLORS.primary} /></span>}
+                            {c.isPersonal && <span title="Classe individuale" className="inline-flex"><User size={11} color={COLORS.primary} /></span>}
                             {c.playlistUrl && <span title="Con playlist" className="inline-flex"><Music size={11} color={COLORS.primary} /></span>}
                           </div>
-                          <div style={{ fontSize: 11, color: COLORS.inkSoft }}>{levelById[c.levelId]?.name}</div>
+                          <div style={{ fontSize: 13, color: COLORS.inkSoft }}>{levelById[c.levelId]?.name}</div>
                         </div>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: avail.color, whiteSpace: "nowrap" }}>{avail.text}</span>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: avail.color, whiteSpace: "nowrap" }}>{avail.text}</span>
                       </button>
                     );
                   })}

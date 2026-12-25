@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/app/PasswordInput";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -63,14 +64,13 @@ export default function ResetPasswordPage() {
 
         {done ? (
           <div className="text-sm rounded-lg px-3 py-2 text-center" style={{ background: "var(--subtle)", color: "var(--primary-dark)" }}>
-            Password aggiornata — ti stiamo reindirizzando…
+            Password aggiornata, ti stiamo reindirizzando…
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             <label className="block">
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 4 }}>Nuova password</div>
-              <input
-                type="password"
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 4 }}>Nuova password</div>
+              <PasswordInput
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -80,9 +80,8 @@ export default function ResetPasswordPage() {
               />
             </label>
             <label className="block">
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 4 }}>Conferma password</div>
-              <input
-                type="password"
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 4 }}>Conferma password</div>
+              <PasswordInput
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 required
@@ -102,7 +101,7 @@ export default function ResetPasswordPage() {
               type="submit"
               disabled={pending}
               className="mt-1 py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-              style={{ background: "var(--primary)" }}
+              style={{ background: "var(--primary-fill)" }}
             >
               {pending ? "Salvataggio…" : "Salva nuova password"}
             </button>
@@ -117,8 +116,8 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   border: "1px solid var(--border)",
   borderRadius: 9,
-  padding: "8px 10px",
-  fontSize: 13,
+  padding: "10px 12px",
+  fontSize: 16,
   background: "var(--bg)",
   color: "var(--ink)",
   outline: "none",

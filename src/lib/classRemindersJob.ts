@@ -172,7 +172,7 @@ export async function sendTomorrowClassesPush(adminClient: SupabaseClient): Prom
   const result = await sendPush(
     adminClient,
     {
-      title: lines.length === 1 ? "Domani: 1 lezione" : `Domani: ${lines.length} lezioni`,
+      title: lines.length === 1 ? "Domani: 1 classe" : `Domani: ${lines.length} classi`,
       body: lines.join("\n"),
       url: "/admin/calendario",
       tag: `tomorrow-classes-${tomorrowDate}`,

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { CARD_SECTIONS } from "./data";
 import { SectionCard } from "./SectionCard";
 
@@ -16,10 +17,13 @@ export function Hero({ onOpenSection, aside }: { onOpenSection: (id: string) => 
           <br />
           praticare.
         </h1>
-        <p className="cover-hero-sub">Lezioni di yoga, meditazioni e incontri.</p>
+        <p className="cover-hero-sub">Classi di yoga, meditazioni e incontri.</p>
         <button type="button" className="cover-btn cover-hero-cta" onClick={() => onOpenSection("classi")}>
           Scopri le classi
         </button>
+        <p className="cover-hero-note">
+          Orari e prenotazioni sono riservati a chi è iscritto. <Link href="/signup">Registrati</Link>
+        </p>
       </div>
 
       <div id="carte" className="cover-cards">

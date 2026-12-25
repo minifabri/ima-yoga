@@ -1,16 +1,16 @@
 "use client";
 
-import { createContext, useActionState, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useActionState, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
   Bell,
   Bug,
   CalendarCheck,
   CalendarPlus,
   CalendarX,
-  Check,
+  House,
+  CalendarDays,
   ClipboardList,
   Clock,
   Download,
@@ -46,7 +46,9 @@ import { classTitle } from "@/lib/classTitle";
 import { notifyClassFull, notifyIndividualClassRequest } from "@/lib/notifications";
 import { RequestIndividualClassModal } from "./RequestIndividualClassModal";
 import { InstallApp } from "./InstallApp";
-import { availabilityLabel, canStillCancel, computeMyOverdue, errorMessage, formatNoticeDate, isPastClass } from "./helpers";
+import { availabilityLabel, canStillCancel, computeMyOverdue, errorMessage, formatLune, formatNoticeDate, isPastClass } from "./helpers";
+import { BottomNav, CloseButton, ConfirmDialog, Modal, TitledModal, Toast, useToast } from "@/app/admin/ui";
+import { formatDateLong } from "@/lib/dates";
 import type {
   Announcement,
   AvailableIndividualSlot,
@@ -84,6 +86,8 @@ function writeSeenAt(key: string, value: number) {
   }
 }
 
+export type CancelTarget = { classId: string; title: string; date: string; time: string; waitlist: boolean };
+
 type AreaContextValue = {
   clientId: string;
   classTypes: ClassType[];
@@ -96,6 +100,12 @@ type AreaContextValue = {
   viewDate: Date;
   setViewDate: (d: Date) => void;
   days: Date[];
+  // Prossime classi a partire da adesso, indipendenti dal mese aperto nel calendario.
+  upcomingClasses: PublicClass[];
+  // Finché sono false i dati non sono arrivati: si mostra il caricamento, non "nessuna classe".
+  classesReady: boolean;
+  upcomingReady: boolean;
+  mineReady: boolean;
   goToNextClass: () => void;
   setSelected: (c: PublicClass | null) => void;
   myBookings: MyBooking[];
@@ -104,11 +114,12 @@ type AreaContextValue = {
   myLedger: MyLedgerEntry[];
   sequences: Sequence[];
   poseCatalog: PoseCatalogItem[];
+  sequencesReady: boolean;
   favoriteSequenceIds: Set<string>;
   toggleFavoriteSequence: (sequenceId: string) => void;
   pending: boolean;
   handleBook: (c: PublicClass) => Promise<void>;
-  handleCancel: (classId: string) => Promise<void>;
+  askCancel: (target: CancelTarget) => void;
   handleCancelEvent: (eventId: string) => Promise<void>;
   hasNewSequences: boolean;
   hasNewCalendar: boolean;
@@ -222,12 +233,19 @@ export function AreaShell({
     deleteOwnAccount,
     { error: null }
   );
-  const [toast, setToast] = useState<{ message: string; icon: "check" | "rose" } | null>(null);
+  const { toast, show, dismiss } = useToast();
+  const [upcomingClasses, setUpcomingClasses] = useState<PublicClass[]>([]);
+  const [upcomingReady, setUpcomingReady] = useState(false);
+  const [classesReady, setClassesReady] = useState(false);
+  const [mineReady, setMineReady] = useState(false);
+  const [sequencesReady, setSequencesReady] = useState(false);
+  const [singlePrice, setSinglePrice] = useState<number | null>(null);
+  const [priceOverride, setPriceOverride] = useState<{ classId: string; price: number | null } | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  const [bookError, setBookError] = useState<string | null>(null);
 
-  function showToast(msg: string, icon: "check" | "rose" = "check") {
-    setToast({ message: msg, icon });
-    setTimeout(() => setToast(null), 2600);
-  }
+  const showToast = (msg: string) => show(msg);
+  const showError = (msg: string) => show(msg, { tone: "error" });
 
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
@@ -318,9 +336,9 @@ export function AreaShell({
     try {
       const found = (await db.fetchPublicClasses(supabase, a.classDate, a.classDate)).find((c) => c.id === a.classId);
       if (found) setSelected(found);
-      else showToast("Questa classe non è più disponibile.");
+      else showError("Questa classe non è più disponibile.");
     } catch {
-      showToast("Errore nel caricamento della classe.");
+      showError("Errore nel caricamento della classe.");
     }
   }
 
@@ -343,11 +361,11 @@ export function AreaShell({
           setViewDate(new Date(y, m - 1, d));
           setSelected(found);
         } else {
-          showToast("Questa classe non è più disponibile.");
+          showError("Questa classe non è più disponibile.");
         }
       })
       .catch(() => {
-        if (!cancelled) showToast("Errore nel caricamento della classe.");
+        if (!cancelled) showError("Errore nel caricamento della classe.");
       })
       .finally(() => {
         if (!cancelled) router.replace("/area/calendario", { scroll: false });
@@ -370,8 +388,44 @@ export function AreaShell({
   useEffect(() => {
     const from = dateKey(days[0]);
     const to = dateKey(days[days.length - 1]);
-    db.fetchPublicClasses(supabase, from, to).then(setClasses).catch(() => showToast("Errore nel caricamento del calendario."));
-  }, [days, supabase]);
+    let cancelled = false;
+    db.fetchPublicClasses(supabase, from, to)
+      .then((list) => {
+        if (cancelled) return;
+        setClasses(list);
+        setClassesReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) show("Errore nel caricamento del calendario.", { tone: "error" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [days, supabase, show]);
+
+  // Le prossime classi della Home: sempre da oggi in avanti, qualunque mese si
+  // stia sfogliando nel calendario.
+  const loadUpcoming = useCallback(async () => {
+    const until = new Date();
+    until.setDate(until.getDate() + 60);
+    const list = await db.fetchPublicClasses(supabase, dateKey(new Date()), dateKey(until));
+    setUpcomingClasses(list.filter((c) => !isPastClass(c.date, c.time)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)));
+    setUpcomingReady(true);
+  }, [supabase]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadUpcoming().catch(() => show("Errore nel caricamento delle prossime classi.", { tone: "error" }));
+    db.fetchSingleClassPrice(supabase).then(setSinglePrice).catch(() => {});
+  }, [loadUpcoming, show, supabase]);
+
+  // Prezzo particolare della classe aperta, se ne ha uno.
+  const selectedId = selected?.id;
+  useEffect(() => {
+    if (!selectedId) return;
+    db.fetchClassPriceOverride(supabase, selectedId)
+      .then((price) => setPriceOverride({ classId: selectedId, price }))
+      .catch(() => {});
+  }, [selectedId, supabase]);
 
   useEffect(() => {
     const from = dateKey(new Date());
@@ -425,9 +479,10 @@ export function AreaShell({
         setSequences(seqs);
         setPoseCatalog(poses);
         setFavoriteSequenceIds(new Set(favIds));
+        setSequencesReady(true);
       })
-      .catch(() => {});
-  }, [supabase]);
+      .catch(() => show("Errore nel caricamento delle sequenze.", { tone: "error" }));
+  }, [supabase, show]);
 
   async function toggleFavoriteSequence(sequenceId: string) {
     const isFavorite = favoriteSequenceIds.has(sequenceId);
@@ -464,6 +519,7 @@ export function AreaShell({
     setMyPackages(packages);
     setMyLedger(ledger);
     setMyIndividualClassRequest(individualRequest);
+    setMineReady(true);
   }
 
   // Gli slot disponibili si caricano solo alla prima apertura del modale
@@ -475,7 +531,7 @@ export function AreaShell({
       setIndividualSlotsLoading(true);
       db.fetchAvailableIndividualSlots(supabase)
         .then(setAvailableIndividualSlots)
-        .catch(() => showToast("Errore nel caricamento delle date disponibili."))
+        .catch(() => showError("Errore nel caricamento delle date disponibili."))
         .finally(() => setIndividualSlotsLoading(false));
     }
   }
@@ -487,12 +543,12 @@ export function AreaShell({
     setPending(true);
     try {
       await db.requestIndividualClass(supabase, slotIds, notes);
-      showToast("Richiesta inviata: ti scriverò appena la confermo.");
+      showToast("Richiesta inviata, ti scriverò appena la confermo.");
       setIndividualRequestModalOpen(false);
       await refreshMine();
       notifyIndividualClassRequest({ clientName: fullName, notes }).catch(() => {});
     } catch (err) {
-      showToast(errorMessage(err) || "Non è stato possibile inviare la richiesta.");
+      showError(errorMessage(err) || "Non è stato possibile inviare la richiesta.");
     } finally {
       setPending(false);
     }
@@ -506,7 +562,7 @@ export function AreaShell({
       setMyIndividualClassRequest(null);
       showToast("Richiesta annullata.");
     } catch (err) {
-      showToast(errorMessage(err) || "Non è stato possibile annullare la richiesta.");
+      showError(errorMessage(err) || "Non è stato possibile annullare la richiesta.");
     } finally {
       setPending(false);
     }
@@ -519,7 +575,7 @@ export function AreaShell({
       setMyEventBookings((cur) => cur.filter((b) => b.eventId !== eventId));
       showToast("Prenotazione evento cancellata.");
     } catch {
-      showToast("Errore nella cancellazione.");
+      showError("Errore nella cancellazione.");
     } finally {
       setPending(false);
     }
@@ -530,7 +586,7 @@ export function AreaShell({
       try {
         await refreshMine();
       } catch {
-        showToast("Errore nel caricamento dei tuoi dati.");
+        showError("Errore nel caricamento dei tuoi dati.");
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -538,47 +594,63 @@ export function AreaShell({
 
   const typeById = useMemo(() => Object.fromEntries(classTypes.map((t) => [t.id, t])), [classTypes]);
   const levelById = useMemo(() => Object.fromEntries(levels.map((l) => [l.id, l])), [levels]);
+  const selectedPast = !!selected && isPastClass(selected.date, selected.time);
+  const canBook = !!selected && !selected.myStatus && !selectedPast && bookingsOpen && selected.bookingsOpen;
   const selectedTitle = selected ? classTitle(selected.isPersonal, selected.typeId, typeById) : "";
   // Le lezioni individuali non hanno tipologia (e quindi nemmeno la sua descrizione).
   const selectedPlaylistService = selected?.playlistUrl ? playlistServiceName(selected.playlistUrl) : null;
   const selectedTypeDescription = selected && !selected.isPersonal && selected.typeId ? typeById[selected.typeId]?.description : undefined;
 
-  async function goToNextClass() {
-    const todayStr = dateKey(new Date());
-    const { data, error } = await supabase
-      .from("classes")
-      .select("class_date")
-      .gte("class_date", todayStr)
-      .order("class_date")
-      .order("class_time")
-      .limit(1);
-    if (error || !data || data.length === 0) {
-      showToast("Nessuna lezione futura in programma.");
+  function goToNextClass() {
+    if (upcomingClasses.length === 0) {
+      showError("Nessuna classe futura in programma.");
       return;
     }
-    const [y, m] = data[0].class_date.split("-").map(Number);
-    setViewDate(new Date(y, m - 1, 1));
+    const [y, m, d] = upcomingClasses[0].date.split("-").map(Number);
+    setViewDate(new Date(y, m - 1, d));
+    setSelected(upcomingClasses[0]);
+  }
+
+  function closeSelected() {
+    setSelected(null);
+    setJustBookedId(null);
+    setJustCancelledId(null);
+    setBookError(null);
   }
 
   async function refreshClasses() {
     const from = dateKey(days[0]);
     const to = dateKey(days[days.length - 1]);
-    const next = await db.fetchPublicClasses(supabase, from, to);
+    const [next] = await Promise.all([db.fetchPublicClasses(supabase, from, to), loadUpcoming().catch(() => {})]);
     setClasses(next);
     return next;
   }
 
+  // Rilegge la singola classe: può essere di un mese diverso da quello aperto.
+  async function refetchClass(c: { id: string; date: string }) {
+    return (await db.fetchPublicClasses(supabase, c.date, c.date)).find((x) => x.id === c.id) ?? null;
+  }
+
   async function handleBook(c: PublicClass) {
     setPending(true);
+    setBookError(null);
+    let status: "booked" | "waitlist";
     try {
-      const status = await db.bookClass(supabase, c.id);
-      showToast(status === "booked" ? "Prenotazione confermata." : "Classe piena: sei in lista d'attesa.");
-      const next = await refreshClasses();
-      const updated = next.find((x) => x.id === c.id) || null;
-      setSelected(updated);
-      if (status === "booked") {
-        setJustBookedId(c.id);
-      }
+      status = await db.bookClass(supabase, c.id);
+    } catch (err) {
+      // L'errore resta nella scheda, sotto agli occhi di chi ha appena toccato Prenota.
+      setBookError(errorMessage(err) || "Non è stato possibile completare la prenotazione. Riprova.");
+      setPending(false);
+      return;
+    }
+    // Da qui la prenotazione c'è: se fallisce solo la rilettura dei dati non va
+    // detto al cliente che non ha prenotato.
+    showToast(status === "booked" ? "Prenotazione confermata." : "Classe piena, sei in lista d'attesa.");
+    if (status === "booked") setJustBookedId(c.id);
+    setSelected((cur) => (cur?.id === c.id ? { ...cur, myStatus: status, bookedCount: cur.bookedCount + (status === "booked" ? 1 : 0) } : cur));
+    try {
+      const [updated] = await Promise.all([refetchClass(c), refreshClasses(), refreshMine()]);
+      if (updated) setSelected((cur) => (cur?.id === c.id ? updated : cur));
       if (status === "booked" && updated && updated.capacity > 0 && updated.bookedCount >= updated.capacity) {
         notifyClassFull({
           className: classTitle(updated.isPersonal, updated.typeId, typeById),
@@ -587,32 +659,52 @@ export function AreaShell({
           capacity: updated.capacity,
         }).catch(() => {});
       }
-      await refreshMine();
-    } catch (err) {
-      showToast(errorMessage(err) || "Non è stato possibile completare la prenotazione.");
+    } catch {
+      // I dati si aggiornano alla prossima apertura.
     } finally {
       setPending(false);
     }
   }
 
-  async function handleCancel(classId: string) {
+  async function handleCancel(target: CancelTarget) {
+    const { classId } = target;
     setPending(true);
     try {
       await db.cancelBooking(supabase, classId);
-      showToast("Prenotazione cancellata. Il tuo tappetino ti aspetta quando vuoi tornare.", "rose");
-      setJustBookedId((cur) => (cur === classId ? null : cur));
-      setJustCancelledId(classId);
-      const next = await refreshClasses();
-      setSelected((cur) => (cur ? next.find((x) => x.id === cur.id) || null : null));
-      await refreshMine();
     } catch (err) {
-      showToast(errorMessage(err) || "Non è stato possibile cancellare la prenotazione.");
+      showError(errorMessage(err) || "Non è stato possibile cancellare la prenotazione.");
+      setPending(false);
+      setCancelTarget(null);
+      return;
+    }
+    setCancelTarget(null);
+    show(target.waitlist ? "Sei uscito dalla lista d'attesa." : "Prenotazione cancellata. Il tuo tappetino ti aspetta quando vuoi tornare.", target.waitlist ? {} : { emoji: "🥀" });
+    setJustBookedId((cur) => (cur === classId ? null : cur));
+    setJustCancelledId(classId);
+    setMyBookings((cur) => cur.filter((b) => b.classId !== classId));
+    setSelected((cur) => (cur?.id === classId ? { ...cur, myStatus: null } : cur));
+    try {
+      const [updated] = await Promise.all([refetchClass({ id: classId, date: target.date }), refreshClasses(), refreshMine()]);
+      if (updated) setSelected((cur) => (cur?.id === classId ? updated : cur));
+    } catch {
+      // I dati si aggiornano alla prossima apertura.
     } finally {
       setPending(false);
     }
   }
 
   const myOverdue = computeMyOverdue(myBookings, myEventBookings);
+
+  // Cosa succede prenotando la classe aperta: pacchetto, prezzo o niente se non si sa ancora.
+  const costLabel = (() => {
+    if (!selected || selected.isPersonal) return null;
+    if (selected.isFree) return "Questa classe è gratuita";
+    const pack = mineReady && selected.typeId && typeById[selected.typeId]?.packageEligible ? myPackages.find((p) => p.remaining > 0) : undefined;
+    if (pack) return `Usa il tuo pacchetto, ${pack.remaining === 1 ? "ti resta 1 classe" : `ti restano ${pack.remaining} classi`}`;
+    if (!mineReady || priceOverride?.classId !== selected.id) return null;
+    const price = priceOverride.price ?? singlePrice;
+    return price == null ? null : `Costa ${formatLune(price)}`;
+  })();
 
   const value: AreaContextValue = {
     clientId,
@@ -626,6 +718,10 @@ export function AreaShell({
     viewDate,
     setViewDate,
     days,
+    upcomingClasses,
+    classesReady,
+    upcomingReady,
+    mineReady,
     goToNextClass,
     setSelected,
     myBookings,
@@ -634,11 +730,12 @@ export function AreaShell({
     myLedger,
     sequences,
     poseCatalog,
+    sequencesReady,
     favoriteSequenceIds,
     toggleFavoriteSequence,
     pending,
     handleBook,
-    handleCancel,
+    askCancel: setCancelTarget,
     handleCancelEvent,
     hasNewSequences,
     hasNewCalendar,
@@ -659,16 +756,6 @@ export function AreaShell({
         <div className="p-5" style={{ maxWidth: 860, margin: "0 auto" }}>
           <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
             <div className="flex items-center gap-2">
-              {!isHome && (
-                <Link
-                  href="/area"
-                  className="md:hidden flex items-center justify-center rounded-lg"
-                  style={{ width: 32, height: 32, border: `1px solid ${COLORS.border}`, color: COLORS.ink, flexShrink: 0 }}
-                  title="Home"
-                >
-                  <ArrowLeft size={16} />
-                </Link>
-              )}
               <Logo kicker={`Ciao ${fullName.split(" ")[0]}`} href="/area" />
             </div>
             <div className="flex items-center gap-2">
@@ -676,7 +763,7 @@ export function AreaShell({
                 <Link
                   href="/area/calendario"
                   className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium"
-                  style={{ background: !isMine && !isSequenze ? COLORS.primary : "transparent", color: !isMine && !isSequenze ? "#fff" : COLORS.ink }}
+                  style={{ background: !isMine && !isSequenze ? COLORS.primaryFill : "transparent", color: !isMine && !isSequenze ? "#fff" : COLORS.ink }}
                 >
                   Calendario
                   {hasNewCalendar && (
@@ -686,8 +773,8 @@ export function AreaShell({
                 <Link
                   href="/area/prenotazioni"
                   className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium"
-                  style={{ background: isMine ? COLORS.primary : "transparent", color: isMine ? "#fff" : COLORS.ink }}
-                  title={myOverdue.count > 0 ? "Ci sono lezioni passate da saldare" : undefined}
+                  style={{ background: isMine ? COLORS.primaryFill : "transparent", color: isMine ? "#fff" : COLORS.ink }}
+                  title={myOverdue.count > 0 ? "Ci sono classi passate da saldare" : undefined}
                 >
                   Le mie prenotazioni
                   {myOverdue.count > 0 && (
@@ -697,7 +784,7 @@ export function AreaShell({
                 <Link
                   href="/area/sequenze"
                   className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium"
-                  style={{ background: isSequenze ? COLORS.primary : "transparent", color: isSequenze ? "#fff" : COLORS.ink }}
+                  style={{ background: isSequenze ? COLORS.primaryFill : "transparent", color: isSequenze ? "#fff" : COLORS.ink }}
                 >
                   Sequenze
                   {hasNewSequences && (
@@ -712,7 +799,8 @@ export function AreaShell({
                 <button
                   onClick={toggleNotifications}
                   className="flex items-center justify-center rounded-lg relative"
-                  style={{ width: 36, height: 36, border: `1px solid ${COLORS.border}`, color: COLORS.ink }}
+                  aria-label="Notifiche"
+                  style={{ width: 40, height: 40, border: `1px solid ${COLORS.border}`, color: COLORS.ink }}
                   title="Notifiche"
                 >
                   <Bell size={16} />
@@ -725,11 +813,11 @@ export function AreaShell({
                         minWidth: 16,
                         height: 16,
                         padding: "0 3px",
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: 700,
                         lineHeight: 1,
                         color: "#fff",
-                        background: COLORS.danger,
+                        background: COLORS.dangerFill,
                       }}
                     >
                       {unreadNoticeCount}
@@ -802,9 +890,11 @@ export function AreaShell({
                                     deleteNotice(n.id);
                                   }}
                                   title="Elimina"
-                                  style={{ color: COLORS.inkSoft, flexShrink: 0 }}
+                                  aria-label="Elimina notifica"
+                                  className="flex items-center justify-center"
+                                  style={{ width: 36, height: 36, margin: "-6px -6px -6px 0", color: COLORS.inkSoft, flexShrink: 0 }}
                                 >
-                                  <Trash2 size={13} />
+                                  <Trash2 size={15} />
                                 </button>
                               </>
                             );
@@ -837,7 +927,8 @@ export function AreaShell({
                     setProfileMenuOpen((v) => !v);
                   }}
                   className="flex items-center justify-center rounded-lg"
-                  style={{ width: 36, height: 36, border: `1px solid ${COLORS.border}`, color: COLORS.ink }}
+                  aria-label="Account"
+                  style={{ width: 40, height: 40, border: `1px solid ${COLORS.border}`, color: COLORS.ink }}
                   title="Account"
                 >
                   <User size={17} />
@@ -860,7 +951,7 @@ export function AreaShell({
                           setProfileMenuOpen(false);
                           setPushSettingsOpen(true);
                         }}
-                        className="w-full text-left py-1.5 text-sm font-medium"
+                        className="w-full text-left text-sm font-medium min-h-10"
                         style={{ color: COLORS.ink }}
                       >
                         Notifiche sul telefono
@@ -870,7 +961,7 @@ export function AreaShell({
                           setProfileMenuOpen(false);
                           setInstallGuideOpen(true);
                         }}
-                        className="w-full text-left py-1.5 text-sm font-medium"
+                        className="w-full text-left text-sm font-medium min-h-10"
                         style={{ color: COLORS.ink }}
                       >
                         Installa l&apos;app
@@ -880,7 +971,7 @@ export function AreaShell({
                           setProfileMenuOpen(false);
                           setChangePasswordOpen(true);
                         }}
-                        className="w-full text-left py-1.5 text-sm font-medium"
+                        className="w-full text-left text-sm font-medium min-h-10"
                         style={{ color: COLORS.ink }}
                       >
                         Cambia password
@@ -890,7 +981,7 @@ export function AreaShell({
                           setProfileMenuOpen(false);
                           setPrivacySettingsOpen(true);
                         }}
-                        className="w-full text-left py-1.5 text-sm font-medium"
+                        className="w-full text-left text-sm font-medium min-h-10"
                         style={{ color: COLORS.ink }}
                       >
                         Privacy e consensi
@@ -901,7 +992,7 @@ export function AreaShell({
                           setDeleteConfirmWord("");
                           setDeleteAccountOpen(true);
                         }}
-                        className="w-full text-left py-1.5 text-sm font-medium"
+                        className="w-full text-left text-sm font-medium min-h-10"
                         style={{ color: COLORS.danger }}
                       >
                         Elimina account
@@ -912,7 +1003,7 @@ export function AreaShell({
                           await logout();
                         }}
                       >
-                        <button type="submit" className="w-full text-left py-1.5 text-sm font-medium" style={{ color: COLORS.danger }}>
+                        <button type="submit" className="w-full text-left text-sm font-medium min-h-10" style={{ color: COLORS.danger }}>
                           Esci
                         </button>
                       </form>
@@ -947,7 +1038,7 @@ export function AreaShell({
                     <button
                       onClick={() => openAnnouncementClass(a)}
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
-                      style={{ background: COLORS.primary, flexShrink: 0 }}
+                      style={{ background: COLORS.primaryFill, flexShrink: 0 }}
                     >
                       Prenota
                     </button>
@@ -956,23 +1047,16 @@ export function AreaShell({
                     <Link
                       href={`/eventi/${a.eventSlug}`}
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
-                      style={{ background: COLORS.primary, flexShrink: 0 }}
+                      style={{ background: COLORS.primaryFill, flexShrink: 0 }}
                     >
                       Prenota
                     </Link>
                   )}
-                  <button onClick={() => dismissAnnouncement(a.id)} title="Chiudi" style={{ color: COLORS.inkSoft, flexShrink: 0 }}>
-                    <X size={14} />
+                  <button onClick={() => dismissAnnouncement(a.id)} title="Chiudi" aria-label="Chiudi avviso" className="flex items-center justify-center" style={{ width: 36, height: 36, margin: -8, color: COLORS.inkSoft, flexShrink: 0 }}>
+                    <X size={16} />
                   </button>
                 </div>
               ))}
-            </div>
-          )}
-
-          {toast && (
-            <div className="mb-4 flex items-center gap-2 text-sm rounded-lg px-3 py-2" style={{ background: COLORS.subtle, color: COLORS.primaryDark }}>
-              {toast.icon === "rose" ? <span style={{ fontSize: 15, lineHeight: 1 }}>🥀</span> : <Check size={15} />}{" "}
-              {toast.message}
             </div>
           )}
 
@@ -998,60 +1082,34 @@ export function AreaShell({
               <MessageCircle size={16} /> WhatsApp
             </a>
           </div>
+          <div aria-hidden="true" style={{ height: "var(--bottom-nav-space)" }} />
         </div>
 
         {selected && (
-          <div
-            className="fixed inset-0 flex items-center justify-center p-4"
-            style={{ background: "rgba(74,58,115,0.35)", zIndex: 50 }}
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) {
-                setSelected(null);
-                setJustBookedId(null);
-                setJustCancelledId(null);
-              }
-            }}
-          >
-            <div
-              className={`relative w-full p-5 ${justBookedId === selected.id ? "booking-celebration-card" : ""}`}
-              style={{ maxWidth: 380, background: COLORS.card, borderRadius: 18, boxShadow: "0 16px 44px rgba(74,58,115,0.16)", overflow: "hidden" }}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>
-                  {selectedTitle}
-                </div>
-                <button
-                  onClick={() => {
-                    setSelected(null);
-                    setJustBookedId(null);
-                    setJustCancelledId(null);
-                  }}
-                >
-                  <X size={18} />
-                </button>
+          <Modal onClose={closeSelected} width={400} label={selectedTitle} className={justBookedId === selected.id ? "relative booking-celebration-card" : "relative"}>
+            <div className="p-5 overflow-y-auto">
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <div style={{ fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 600, lineHeight: 1.15, color: COLORS.heading }}>{selectedTitle}</div>
+                <CloseButton onClick={closeSelected} />
               </div>
-              <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                <span style={{ fontSize: 13, color: COLORS.inkSoft }}>
-                  {selected.date} · {selected.time}
-                </span>
+              <div className="flex items-center gap-1.5 flex-wrap" style={{ fontSize: 15, fontWeight: 600, color: COLORS.ink }}>
+                {formatDateLong(selected.date)}, ore {selected.time}
                 {selected.isFree && (
                   <span
                     className="inline-flex items-center gap-1 rounded-full"
-                    style={{ fontSize: 10.5, fontWeight: 700, color: COLORS.goldText, background: withAlpha(COLORS.gold, 16), padding: "1px 8px" }}
+                    style={{ fontSize: 12, fontWeight: 700, color: COLORS.goldText, background: withAlpha(COLORS.gold, 16), padding: "1px 8px" }}
                   >
-                    <Gift size={10} /> Gratuita
+                    <Gift size={12} /> Gratuita
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 13, color: COLORS.inkSoft }} className="mb-3">
+              <div style={{ fontSize: 14, color: COLORS.inkSoft }} className="mb-3">
                 {levelById[selected.levelId]?.name}
               </div>
               {(selectedTypeDescription || selected.description) && (
-                <div className="mb-3 p-2.5 rounded-lg" style={{ background: COLORS.subtle, fontSize: 12.5, color: COLORS.ink, lineHeight: 1.4 }}>
+                <div className="mb-3 p-3 rounded-lg" style={{ background: COLORS.subtle, fontSize: 13.5, color: COLORS.ink, lineHeight: 1.5 }}>
                   {selectedTypeDescription && <div>{selectedTypeDescription}</div>}
-                  {selected.description && (
-                    <div className={selectedTypeDescription ? "mt-1.5" : ""}>{selected.description}</div>
-                  )}
+                  {selected.description && <div className={selectedTypeDescription ? "mt-1.5" : ""}>{selected.description}</div>}
                 </div>
               )}
               {selected.playlistUrl && (
@@ -1060,21 +1118,21 @@ export function AreaShell({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-full mb-3"
-                  style={{ fontSize: 12, fontWeight: 600, color: COLORS.primaryDark, background: withAlpha(COLORS.primary, 10), border: `1px solid ${withAlpha(COLORS.primary, 25)}`, padding: "4px 10px" }}
+                  style={{ minHeight: 40, fontSize: 13, fontWeight: 600, color: COLORS.primaryDark, background: withAlpha(COLORS.primary, 10), border: `1px solid ${withAlpha(COLORS.primary, 25)}`, padding: "4px 14px" }}
                 >
-                  <Music size={13} color={COLORS.primary} />
-                  Playlist della lezione
+                  <Music size={14} color={COLORS.primary} />
+                  Playlist della classe
                   {selectedPlaylistService && <span style={{ fontWeight: 500, color: COLORS.inkSoft }}>· {selectedPlaylistService}</span>}
-                  <ExternalLink size={11} color={COLORS.inkSoft} />
+                  <ExternalLink size={12} color={COLORS.inkSoft} />
                 </a>
               )}
-              <div className="mb-4" style={{ fontSize: 12.5, fontWeight: 600, color: availabilityLabel(selected).color }}>
-                {availabilityLabel(selected).text}
-              </div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: availabilityLabel(selected).color }}>{availabilityLabel(selected).text}</div>
+              {canBook && costLabel && <div style={{ fontSize: 14, color: COLORS.ink }}>{costLabel}</div>}
+              <div className="mb-4" />
 
               {selected.myStatus === "booked" && justBookedId === selected.id && (
-                <div className="booking-celebration-text mb-3 text-center" style={{ fontFamily: "var(--font-display)", fontSize: 17, fontWeight: 600, color: COLORS.goldText }}>
-                  Complimenti, la lezione è tua!
+                <div className="booking-celebration-text mb-3 text-center" style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 600, color: COLORS.goldText }}>
+                  Complimenti, la classe è tua!
                 </div>
               )}
 
@@ -1083,117 +1141,119 @@ export function AreaShell({
                   <div style={{ fontSize: 26, lineHeight: 1 }} className="mb-1">
                     🤍
                   </div>
-                  <div style={{ fontSize: 13, color: COLORS.inkSoft }}>Prenotazione cancellata. Ti aspetto alla prossima lezione.</div>
+                  <div style={{ fontSize: 14, color: COLORS.inkSoft }}>Prenotazione cancellata. Ti aspetto alla prossima classe.</div>
                 </div>
               )}
 
-              {selected.myStatus === "booked" && canStillCancel(selected.date, selected.time) && (
-                <div className="flex items-center gap-1.5 mb-3 justify-center" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
-                  <Clock size={12} style={{ flexShrink: 0 }} />
-                  Ricordati di disdire in tempo se non potrai partecipare.
-                </div>
-              )}
-
-              {selected.myStatus === "booked" && (
+              {selected.myStatus === "booked" && !selectedPast && (
                 <button
                   onClick={() =>
                     downloadIcsFile(`${selectedTitle}-${selected.date}`, [
-                      {
-                        date: selected.date,
-                        time: selected.time,
-                        title: selectedTitle,
-                        description: levelById[selected.levelId]?.name,
-                      },
+                      { date: selected.date, time: selected.time, title: selectedTitle, description: levelById[selected.levelId]?.name },
                     ])
                   }
-                  className="w-full mb-2 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-1.5"
-                  style={{ border: `1px solid ${COLORS.border}`, color: COLORS.primaryDark }}
+                  className="w-full mb-2 rounded-lg text-sm font-medium flex items-center justify-center gap-1.5"
+                  style={{ minHeight: 46, border: `1px solid ${COLORS.border}`, color: COLORS.primaryDark }}
                 >
-                  <Download size={14} /> Aggiungi al calendario
+                  <Download size={15} /> Aggiungi al calendario
                 </button>
               )}
 
-              {selected.myStatus ? (
+              {bookError && (
+                <div role="alert" className="mb-3 px-3 py-2.5 rounded-lg" style={{ fontSize: 14, lineHeight: 1.45, background: withAlpha(COLORS.danger, 12), color: COLORS.danger }}>
+                  {bookError}
+                </div>
+              )}
+
+              {selectedPast ? (
+                <div style={{ fontSize: 14, color: COLORS.inkSoft }} className="text-center">
+                  Questa classe è già passata.
+                </div>
+              ) : selected.myStatus ? (
                 canStillCancel(selected.date, selected.time) ? (
                   <button
                     disabled={pending}
-                    onClick={() => handleCancel(selected.id)}
-                    className="w-full py-2.5 rounded-lg text-sm font-semibold"
-                    style={{ color: COLORS.danger, border: `1px solid ${withAlpha(COLORS.danger, 33)}` }}
+                    onClick={() => setCancelTarget({ classId: selected.id, title: selectedTitle, date: selected.date, time: selected.time, waitlist: selected.myStatus === "waitlist" })}
+                    className="w-full rounded-lg text-sm font-semibold disabled:opacity-60"
+                    style={{ minHeight: 46, color: COLORS.danger, border: `1px solid ${withAlpha(COLORS.danger, 45)}` }}
                   >
                     {selected.myStatus === "waitlist" ? "Esci dalla lista d'attesa" : "Cancella prenotazione"}
                   </button>
-                ) : isPastClass(selected.date, selected.time) ? (
-                  <div style={{ fontSize: 12.5, color: COLORS.inkSoft, fontStyle: "italic" }} className="text-center">
-                    Questa lezione è già passata.
-                  </div>
                 ) : (
-                  <div style={{ fontSize: 12.5, color: COLORS.inkSoft, fontStyle: "italic" }} className="text-center">
-                    Meno di 24 ore alla lezione: per cancellare, contattaci direttamente.
+                  <div style={{ fontSize: 14, color: COLORS.inkSoft, lineHeight: 1.45 }} className="text-center">
+                    Mancano meno di 24 ore, la prenotazione non si può più cancellare dall&apos;app.
                   </div>
                 )
-              ) : isPastClass(selected.date, selected.time) ? (
-                <div style={{ fontSize: 12.5, color: COLORS.inkSoft, fontStyle: "italic" }} className="text-center">
-                  Questa lezione è già passata.
-                </div>
               ) : !bookingsOpen ? (
-                <div style={{ fontSize: 12.5, color: COLORS.goldText, fontWeight: 600 }} className="text-center">
+                <div style={{ fontSize: 14, color: COLORS.goldText, fontWeight: 600 }} className="text-center">
                   Le iscrizioni non sono ancora aperte.
                 </div>
               ) : !selected.bookingsOpen ? (
-                <div style={{ fontSize: 12.5, color: COLORS.inkSoft, fontWeight: 600 }} className="text-center">
+                <div style={{ fontSize: 14, color: COLORS.inkSoft, fontWeight: 600 }} className="text-center">
                   Le iscrizioni per questa classe non sono aperte.
                 </div>
               ) : (
                 <button
                   disabled={pending}
                   onClick={() => handleBook(selected)}
-                  className="w-full py-2.5 rounded-lg text-sm font-semibold text-white"
-                  style={{ background: COLORS.primary }}
+                  className="w-full rounded-lg font-semibold text-white disabled:opacity-60"
+                  style={{ minHeight: 50, fontSize: 16, background: COLORS.primaryFill }}
                 >
-                  {selected.capacity > 0 && selected.bookedCount >= selected.capacity ? "Aggiungimi in lista d'attesa" : "Prenota"}
+                  {pending ? "Un attimo…" : selected.capacity > 0 && selected.bookedCount >= selected.capacity ? "Aggiungimi in lista d'attesa" : "Prenota"}
                 </button>
               )}
+
+              {!selectedPast && (canBook || (selected.myStatus && canStillCancel(selected.date, selected.time))) && (
+                <div className="flex items-center gap-1.5 mt-3 justify-center" style={{ fontSize: 13, color: COLORS.inkSoft }}>
+                  <Clock size={13} style={{ flexShrink: 0 }} />
+                  {canStillCancel(selected.date, selected.time)
+                    ? "Puoi cancellare fino a 24 ore prima."
+                    : "Mancano meno di 24 ore, poi non potrai cancellare dall'app."}
+                </div>
+              )}
             </div>
-          </div>
+          </Modal>
         )}
+
+        {cancelTarget && (
+          <ConfirmDialog
+            title={cancelTarget.waitlist ? "Uscire dalla lista d'attesa?" : "Cancellare la prenotazione?"}
+            confirmLabel={pending ? "Un attimo…" : cancelTarget.waitlist ? "Esci dalla lista" : "Cancella prenotazione"}
+            cancelLabel="Torna indietro"
+            pending={pending}
+            onClose={() => !pending && setCancelTarget(null)}
+            onConfirm={() => handleCancel(cancelTarget)}
+          >
+            {cancelTarget.title}, {formatDateLong(cancelTarget.date).toLowerCase()} alle {cancelTarget.time}.
+            {!cancelTarget.waitlist && " Il tuo posto torna libero per gli altri."}
+          </ConfirmDialog>
+        )}
+
+        <Toast toast={toast} onDismiss={dismiss} />
+
+        <BottomNav
+          label="Navigazione"
+          items={[
+            { label: "Home", icon: House, href: "/area", active: isHome },
+            { label: "Calendario", icon: CalendarDays, href: "/area/calendario", active: isCalendario, badge: hasNewCalendar, badgeLabel: "Ci sono nuove classi" },
+            { label: "Prenotazioni", icon: CalendarCheck, href: "/area/prenotazioni", active: isMine, badge: myOverdue.count > 0, badgeLabel: "Ci sono classi da saldare" },
+            { label: "Sequenze", icon: Route, href: "/area/sequenze", active: isSequenze, badge: hasNewSequences, badgeLabel: "Ci sono nuove sequenze" },
+          ]}
+        />
 
         <PushOwnershipSync audience="client" />
 
         {pushSettingsOpen && (
-          <div
-            className="fixed inset-0 flex items-center justify-center p-4"
-            style={{ background: "rgba(74,58,115,0.35)", zIndex: 50 }}
-            onMouseDown={(e) => e.target === e.currentTarget && setPushSettingsOpen(false)}
-          >
-            <div className="w-full p-5" style={{ maxWidth: 340, background: COLORS.card, borderRadius: 18, boxShadow: "0 16px 44px rgba(74,58,115,0.16)" }}>
-              <div className="flex items-center justify-between mb-3">
-                <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>Notifiche</div>
-                <button onClick={() => setPushSettingsOpen(false)}>
-                  <X size={18} />
-                </button>
-              </div>
+          <TitledModal title="Notifiche" onClose={() => setPushSettingsOpen(false)} width={360}>
               <PushSettings audience="client" />
-            </div>
-          </div>
+          </TitledModal>
         )}
 
         {changePasswordOpen && (
-          <div
-            className="fixed inset-0 flex items-center justify-center p-4"
-            style={{ background: "rgba(74,58,115,0.35)", zIndex: 50 }}
-            onMouseDown={(e) => e.target === e.currentTarget && setChangePasswordOpen(false)}
-          >
-            <div className="w-full p-5" style={{ maxWidth: 340, background: COLORS.card, borderRadius: 18, boxShadow: "0 16px 44px rgba(74,58,115,0.16)" }}>
-              <div className="flex items-center justify-between mb-3">
-                <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>Cambia password</div>
-                <button onClick={() => setChangePasswordOpen(false)}>
-                  <X size={18} />
-                </button>
-              </div>
+          <TitledModal title="Cambia password" onClose={() => setChangePasswordOpen(false)} width={360}>
               <form onSubmit={handleChangePassword} className="flex flex-col gap-3">
                 <label className="block">
-                  <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Nuova password</div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>Nuova password</div>
                   <input
                     type="password"
                     value={newPassword}
@@ -1205,7 +1265,7 @@ export function AreaShell({
                   />
                 </label>
                 {passwordError && (
-                  <div className="text-sm rounded-lg px-3 py-2" style={{ background: "#F6E7E2", color: COLORS.danger }}>
+                  <div className="text-sm rounded-lg px-3 py-2" style={{ background: withAlpha(COLORS.danger, 14), color: COLORS.danger }}>
                     {passwordError}
                   </div>
                 )}
@@ -1213,28 +1273,16 @@ export function AreaShell({
                   type="submit"
                   disabled={passwordPending}
                   className="py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-                  style={{ background: COLORS.primary }}
+                  style={{ background: COLORS.primaryFill }}
                 >
                   {passwordPending ? "Salvataggio…" : "Salva"}
                 </button>
               </form>
-            </div>
-          </div>
+          </TitledModal>
         )}
 
         {reportOpen && (
-          <div
-            className="fixed inset-0 flex items-center justify-center p-4"
-            style={{ background: "rgba(74,58,115,0.35)", zIndex: 50 }}
-            onMouseDown={(e) => e.target === e.currentTarget && setReportOpen(false)}
-          >
-            <div className="w-full p-5" style={{ maxWidth: 360, background: COLORS.card, borderRadius: 18, boxShadow: "0 16px 44px rgba(74,58,115,0.16)" }}>
-              <div className="flex items-center justify-between mb-2">
-                <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>Segnala un problema</div>
-                <button onClick={() => setReportOpen(false)}>
-                  <X size={18} />
-                </button>
-              </div>
+          <TitledModal title="Segnala un problema" onClose={() => setReportOpen(false)} width={380}>
               <div style={{ fontSize: 12.5, color: COLORS.inkSoft, lineHeight: 1.4 }} className="mb-3">
                 Anche i guru possono sbagliare. Raccontaci cosa non ha funzionato.
               </div>
@@ -1258,7 +1306,7 @@ export function AreaShell({
                   }}
                 />
                 {reportError && (
-                  <div className="text-sm rounded-lg px-3 py-2" style={{ background: "#F6E7E2", color: COLORS.danger }}>
+                  <div className="text-sm rounded-lg px-3 py-2" style={{ background: withAlpha(COLORS.danger, 14), color: COLORS.danger }}>
                     {reportError}
                   </div>
                 )}
@@ -1266,13 +1314,12 @@ export function AreaShell({
                   type="submit"
                   disabled={reportPending}
                   className="py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-                  style={{ background: COLORS.primary }}
+                  style={{ background: COLORS.primaryFill }}
                 >
                   {reportPending ? "Invio…" : "Invia segnalazione"}
                 </button>
               </form>
-            </div>
-          </div>
+          </TitledModal>
         )}
 
         {individualRequestModalOpen && (
@@ -1288,26 +1335,13 @@ export function AreaShell({
         {privacySettingsOpen && <PrivacySettingsModal initial={consents} onClose={() => setPrivacySettingsOpen(false)} />}
 
         {deleteAccountOpen && (
-          <div
-            className="fixed inset-0 flex items-center justify-center p-4"
-            style={{ background: "rgba(74,58,115,0.35)", zIndex: 50 }}
-            onMouseDown={(e) => e.target === e.currentTarget && !deleteAccountPending && setDeleteAccountOpen(false)}
-          >
-            <div className="w-full p-5" style={{ maxWidth: 380, background: COLORS.card, borderRadius: 18, boxShadow: "0 16px 44px rgba(74,58,115,0.16)" }}>
-              <div className="flex items-center justify-between mb-2">
-                <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>Elimina account</div>
-                {!deleteAccountPending && (
-                  <button onClick={() => setDeleteAccountOpen(false)}>
-                    <X size={18} />
-                  </button>
-                )}
-              </div>
+          <TitledModal title="Elimina account" onClose={() => !deleteAccountPending && setDeleteAccountOpen(false)} width={400}>
               <div style={{ fontSize: 12.5, color: COLORS.inkSoft, lineHeight: 1.5 }} className="mb-3">
-                Non potrai più accedere e le tue eventuali prenotazioni future verranno cancellate. Lo storico delle lezioni svolte resta archiviato. L&apos;operazione non è reversibile.
+                Non potrai più accedere e le tue eventuali prenotazioni future verranno cancellate. Lo storico delle classi svolte resta archiviato. L&apos;operazione non è reversibile.
               </div>
               <form action={deleteAccountFormAction} className="flex flex-col gap-3">
                 <label className="block">
-                  <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft, marginBottom: 4 }}>
                     Scrivi <strong>UTTHITA HASTA PADANGUSTHASANA</strong> (in maiuscolo) per confermare
                   </div>
                   <input
@@ -1320,7 +1354,7 @@ export function AreaShell({
                   />
                 </label>
                 {deleteAccountState.error && (
-                  <div className="text-sm rounded-lg px-3 py-2" style={{ background: "#F6E7E2", color: COLORS.danger }}>
+                  <div className="text-sm rounded-lg px-3 py-2" style={{ background: withAlpha(COLORS.danger, 14), color: COLORS.danger }}>
                     {deleteAccountState.error}
                   </div>
                 )}
@@ -1328,22 +1362,22 @@ export function AreaShell({
                   type="submit"
                   disabled={deleteAccountPending || deleteConfirmWord.trim() !== "UTTHITA HASTA PADANGUSTHASANA"}
                   className="py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-                  style={{ background: COLORS.danger }}
+                  style={{ background: COLORS.dangerFill }}
                 >
                   {deleteAccountPending ? "Eliminazione…" : "Elimina account"}
                 </button>
               </form>
-            </div>
-          </div>
+          </TitledModal>
         )}
 
         <button
           onClick={() => setReportOpen(true)}
           className="fixed flex items-center justify-center rounded-full"
-          style={{ bottom: 16, right: 16, width: 34, height: 34, background: COLORS.card, border: `1px solid ${COLORS.border}`, color: COLORS.inkSoft, opacity: 0.7, zIndex: 20 }}
+          aria-label="Segnala un problema"
+          style={{ bottom: "calc(16px + var(--bottom-nav-space))", right: 16, width: 40, height: 40, background: COLORS.card, border: `1px solid ${COLORS.border}`, color: COLORS.inkSoft, zIndex: 20 }}
           title="Segnala un problema"
         >
-          <Bug size={14} />
+          <Bug size={16} />
         </button>
       </div>
     </AreaContext.Provider>

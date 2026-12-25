@@ -93,12 +93,12 @@ export async function notifyIndividualClassRequest(details: { clientName: string
       body: JSON.stringify({
         from: process.env.RESEND_FROM_EMAIL || "ima yoga <onboarding@resend.dev>",
         to,
-        subject: `Nuova richiesta di lezione individuale — ${details.clientName}`,
+        subject: `Nuova richiesta di classe individuale — ${details.clientName}`,
         html: `
           <div style="font-family:Helvetica,Arial,sans-serif; font-size:14px; color:#362D4A; line-height:1.6;">
-            <p><strong>${details.clientName}</strong> ha richiesto una lezione individuale.</p>
+            <p><strong>${details.clientName}</strong> ha richiesto una classe individuale.</p>
             ${details.notes ? `<p style="color:#362D4A;">Nota: ${details.notes}</p>` : ""}
-            <p style="color:#867CA0; font-size:12.5px;">Vai a «Lezioni individuali» nell'area admin per accettare o rifiutare.</p>
+            <p style="color:#867CA0; font-size:12.5px;">Vai a «Classi individuali» nell'area admin per accettare o rifiutare.</p>
           </div>
         `,
       }),
@@ -410,7 +410,7 @@ export async function sendIndividualClassAcceptedEmail(details: {
       body: JSON.stringify({
         from: process.env.RESEND_FROM_EMAIL || "ima yoga <onboarding@resend.dev>",
         to: details.to,
-        subject: `La tua lezione individuale è confermata — ${dateLabel} 🤍`,
+        subject: `La tua classe individuale è confermata — ${dateLabel} 🤍`,
         html: `
           <div style="background-color:#FAF7F2; padding:40px 16px; font-family:Helvetica, Arial, sans-serif;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px; margin:0 auto; background:#FFFFFF; border-radius:18px; overflow:hidden; border:1px solid #E4DAF0;">
@@ -420,7 +420,7 @@ export async function sendIndividualClassAcceptedEmail(details: {
                     ima yoga
                   </div>
                   <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#D6B36A; font-weight:700; margin-bottom:28px;">
-                    Lezione individuale confermata
+                    Classe individuale confermata
                   </div>
 
                   <p style="font-size:15px; line-height:1.6; color:#362D4A; margin:0 0 8px 0; text-align:left;">
@@ -469,7 +469,7 @@ export async function sendIndividualClassRejectedEmail(details: { to: string; fu
       body: JSON.stringify({
         from: process.env.RESEND_FROM_EMAIL || "ima yoga <onboarding@resend.dev>",
         to: details.to,
-        subject: "Aggiornamento sulla tua richiesta di lezione individuale",
+        subject: "Aggiornamento sulla tua richiesta di classe individuale",
         html: individualClassRejectedEmailHtml({ fullName: details.fullName, note: details.note, areaUrl: `${siteUrl}/area/prenotazioni` }),
       }),
     });
@@ -527,7 +527,7 @@ export async function sendClassReminderEmail(details: {
                     ima yoga
                   </div>
                   <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#D6B36A; font-weight:700; margin-bottom:28px;">
-                    Promemoria lezione
+                    Promemoria classe
                   </div>
 
                   <p style="font-size:15px; line-height:1.6; color:#362D4A; margin:0 0 8px 0; text-align:left;">
@@ -537,7 +537,7 @@ export async function sendClassReminderEmail(details: {
                     Ti ricordo che ${relativeDay}, <strong>${dateLabel}</strong>, ti aspetto per <strong>${details.className}</strong> alle <strong>${details.time}</strong>.
                   </p>
                   <p style="font-size:14px; line-height:1.6; color:#362D4A; margin:0 0 20px 0; text-align:left;">
-                    Ricorda di portare il tuo tappetino e un asciugamano. Arriva con 5 minuti di anticipo, se arrivi prima, per favore aspetta senza suonare: potrebbero esserci altre lezioni o altre attività in corso.
+                    Ricorda di portare il tuo tappetino e un asciugamano. Arriva con 5 minuti di anticipo, se arrivi prima, per favore aspetta senza suonare: potrebbero esserci altre classi o altre attività in corso.
                   </p>
                   <p style="font-size:14px; line-height:1.6; color:#362D4A; margin:0 0 28px 0; text-align:left;">
                     Se non riesci più a venire, cancella dalla tua area il prima possibile. Dopo un certo orario il sistema non permette più la cancellazione online, in quel caso scrivimi direttamente.

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Plus, Pencil, ExternalLink, ClipboardList, AlertCircle, Bell, Check, Archive, ArchiveRestore, BarChart3, Trash2 } from "lucide-react";
+import { Plus, Pencil, ExternalLink, ClipboardList, Bell, Archive, ArchiveRestore, BarChart3, Trash2 } from "lucide-react";
+import { useAdmin } from "./AdminShell";
 import { COLORS, withAlpha } from "./colors";
 import { SurveyFormModal, type NotifyChoice, type SurveyQuestionPayload } from "./SurveyFormModal";
 import { SurveyResponsesPanel } from "./SurveyResponsesPanel";
@@ -29,12 +30,7 @@ export function SurveysView({ supabase, clients }: { supabase: SupabaseClient; c
   const [responsesFor, setResponsesFor] = useState<SurveyItem | null>(null);
   const [reminderFor, setReminderFor] = useState<SurveyItem | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [toast, setToast] = useState("");
-
-  function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3200);
-  }
+  const { showToast } = useAdmin();
 
   useEffect(() => {
     fetchSurveys(supabase)
@@ -94,18 +90,11 @@ export function SurveysView({ supabase, clients }: { supabase: SupabaseClient; c
         <button
           onClick={() => setModal({ mode: "new" })}
           className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white"
-          style={{ background: COLORS.primary }}
+          style={{ background: COLORS.primaryFill }}
         >
           <Plus size={15} /> Nuovo sondaggio
         </button>
       </div>
-
-      {toast && (
-        <div className="mb-4 flex items-center gap-2 text-sm rounded-lg px-3 py-2" style={{ background: COLORS.subtle, color: COLORS.primaryDark }}>
-          {toast.includes("riuscit") || toast.includes("Errore") ? <AlertCircle size={15} color={COLORS.danger} /> : <Check size={15} />}
-          {toast}
-        </div>
-      )}
 
       {loading ? (
         <div style={{ fontSize: 13, color: COLORS.inkSoft }}>Caricamento…</div>
@@ -141,7 +130,7 @@ export function SurveysView({ supabase, clients }: { supabase: SupabaseClient; c
                     {s.title}
                     <span
                       className="inline-flex items-center rounded-full"
-                      style={{ fontSize: 10, fontWeight: 700, color: status.color, background: withAlpha(status.color, 12), padding: "1px 7px" }}
+                      style={{ fontSize: 11, fontWeight: 700, color: status.color, background: withAlpha(status.color, 12), padding: "1px 7px" }}
                     >
                       {status.label}
                     </span>
@@ -200,7 +189,7 @@ export function SurveysView({ supabase, clients }: { supabase: SupabaseClient; c
                     <Pencil size={14} />
                   </button>
                   {confirmDeleteId === s.id ? (
-                    <button onClick={() => handleDelete(s.id)} className="text-xs font-semibold px-2.5 py-2 rounded-lg text-white" style={{ background: COLORS.danger }}>
+                    <button onClick={() => handleDelete(s.id)} className="text-xs font-semibold px-2.5 py-2 rounded-lg text-white" style={{ background: COLORS.dangerFill }}>
                       Conferma
                     </button>
                   ) : (

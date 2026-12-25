@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { COLORS } from "./colors";
-import { AutoGrowTextarea, Field, Modal, inputStyle } from "./ui";
+import { AutoGrowTextarea, Field, Modal, inputStyle, useUnsavedGuard } from "./ui";
 import { savePose, deletePoseThumbnail } from "./data";
 import { PoseImageUploader, type PoseImageUploaderHandle } from "./PoseImageUploader";
 import { PoseDetailModal } from "./PoseDetailModal";
@@ -110,8 +110,11 @@ export function PoseEditModal({
     }
   }
 
+  const { requestClose, guardDialog } = useUnsavedGuard({ draft, tagsInput }, onClose, handleSave);
+
   return (
-    <Modal onClose={onClose} width={560}>
+    <Modal onClose={requestClose} width={560}>
+      {guardDialog}
       <div className="p-4 overflow-y-auto" style={{ flex: 1 }}>
         <div className="mb-3" style={{ fontFamily: "var(--font-display)", fontSize: 17, fontWeight: 600, color: COLORS.heading }}>
           {isNew ? "Nuova posizione" : "Modifica posizione"}
@@ -145,7 +148,7 @@ export function PoseEditModal({
             <Field label="Suffisso (es. «preparazione», «gamba su»)">
               <input value={draft.variantLabel} onChange={(e) => setDraft((d) => ({ ...d, variantLabel: e.target.value }))} placeholder="preparazione" style={inputStyle} />
             </Field>
-            <div className="mb-3" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+            <div className="mb-3" style={{ fontSize: 12, color: COLORS.inkSoft }}>
               Nome mostrato: <strong style={{ color: COLORS.ink }}>{previewName}</strong> — ereditato dal padre, salvo che tu non lo sovrascriva qui sotto.
             </div>
           </>
@@ -266,10 +269,10 @@ export function PoseEditModal({
         )}
 
         <div className="flex items-center gap-2">
-          <button onClick={handleSave} className="px-3 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primary }}>
+          <button onClick={handleSave} className="px-3 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primaryFill }}>
             {isNew ? "Crea posizione" : "Salva posizione"}
           </button>
-          <button onClick={onClose} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
+          <button onClick={requestClose} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
             Annulla
           </button>
         </div>

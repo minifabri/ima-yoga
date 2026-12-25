@@ -59,7 +59,7 @@ export function EmailConsentPrompt() {
             disabled={pending}
             onClick={() => answer(true, "yes")}
             className={`${smallBtn} text-white disabled:opacity-60`}
-            style={{ background: COLORS.primary, minHeight: 44, minWidth: 64 }}
+            style={{ background: COLORS.primaryFill, minHeight: 44, minWidth: 64 }}
           >
             Sì
           </button>

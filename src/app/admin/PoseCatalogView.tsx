@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertCircle, ChevronDown, ChevronRight, LayoutGrid, List, Maximize2, Pencil, Plus, Search, Tag, Trash2, Upload } from "lucide-react";
 import { COLORS, withAlpha } from "./colors";
-import { AutoGrowTextarea, Field, IconButton, Modal, inputStyle } from "./ui";
+import { AutoGrowTextarea, Field, IconButton, Modal, inputStyle, useConfirm } from "./ui";
 import { fetchPoseCatalog, savePose, deletePose, deletePoseThumbnail, fetchPoseCategories, savePoseCategory, deletePoseCategory } from "./data";
 import { PoseBulkImportModal } from "./PoseBulkImport";
 import { PoseImageUploader, type PoseImageUploaderHandle } from "./PoseImageUploader";
@@ -29,6 +29,7 @@ function slugify(value: string): string {
 }
 
 export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
+  const { ask, dialog } = useConfirm();
   const [poses, setPoses] = useState<PoseCatalogItem[]>([]);
   const [categories, setCategories] = useState<PoseCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -208,7 +209,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
             <Field label="Suffisso (es. «preparazione», «gamba su»)">
               <input value={draft.variantLabel} onChange={(e) => setDraft((d) => ({ ...d, variantLabel: e.target.value }))} placeholder="preparazione" style={inputStyle} />
             </Field>
-            <div className="mb-3" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+            <div className="mb-3" style={{ fontSize: 12, color: COLORS.inkSoft }}>
               Nome mostrato: <strong style={{ color: COLORS.ink }}>{previewName}</strong> — ereditato dal padre, salvo che tu non lo sovrascriva qui sotto.
             </div>
           </>
@@ -322,7 +323,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
           </Field>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={handleSaveDraft} className="px-3 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primary }}>
+          <button onClick={handleSaveDraft} className="px-3 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primaryFill }}>
             Salva posizione
           </button>
           <button onClick={() => setEditingId(null)} className="px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
@@ -380,11 +381,18 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
     }
   }
 
+  function askDeletePose(id: string) {
+    const pose = poses.find((p) => p.id === id);
+    ask({ title: `Eliminare ${pose?.name ?? "questa posizione"}?`, body: "Sparisce dal catalogo per sempre.", onConfirm: () => handleDeletePose(id) });
+  }
+
   async function handleDeletePose(id: string) {
+    const before = poses;
     setPoses((cur) => cur.filter((p) => p.id !== id));
     try {
       await deletePose(supabase, id);
     } catch {
+      setPoses(before);
       setError("Errore nell'eliminazione della posizione.");
     }
   }
@@ -403,10 +411,12 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
   async function handleDeleteCategory(id: string) {
     const used = poses.some((p) => p.categoryId === id);
     if (used) return;
+    const before = categories;
     setCategories((cur) => cur.filter((c) => c.id !== id));
     try {
       await deletePoseCategory(supabase, id);
     } catch {
+      setCategories(before);
       setError("Errore nell'eliminazione della categoria.");
     }
   }
@@ -436,20 +446,21 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
 
   return (
     <div>
+      {dialog}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 600, color: COLORS.heading }}>Catalogo</div>
         <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${COLORS.border}` }}>
           <button
             onClick={() => setViewMode("list")}
             className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium"
-            style={{ background: viewMode === "list" ? COLORS.primary : "transparent", color: viewMode === "list" ? "#fff" : COLORS.ink }}
+            style={{ background: viewMode === "list" ? COLORS.primaryFill : "transparent", color: viewMode === "list" ? "#fff" : COLORS.ink }}
           >
             <List size={13} /> Elenco
           </button>
           <button
             onClick={() => setViewMode("grid")}
             className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium"
-            style={{ background: viewMode === "grid" ? COLORS.primary : "transparent", color: viewMode === "grid" ? "#fff" : COLORS.ink }}
+            style={{ background: viewMode === "grid" ? COLORS.primaryFill : "transparent", color: viewMode === "grid" ? "#fff" : COLORS.ink }}
           >
             <LayoutGrid size={13} /> Griglia
           </button>
@@ -467,7 +478,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
               : watermarkError || `${posesToWatermark.length} immagini grandi sono ancora senza watermark.`}
           </span>
           {!watermarkProgress && posesToWatermark.length > 0 && (
-            <button onClick={handleWatermarkExisting} className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style={{ background: COLORS.primary }}>
+            <button onClick={handleWatermarkExisting} className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style={{ background: COLORS.primaryFill }}>
               Applica watermark
             </button>
           )}
@@ -475,10 +486,10 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
       )}
 
       <div className="flex items-center gap-1.5 mb-4">
-        <button onClick={() => setMacro("asana")} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: macro === "asana" ? COLORS.primary : COLORS.subtle, color: macro === "asana" ? "#fff" : COLORS.ink }}>
+        <button onClick={() => setMacro("asana")} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: macro === "asana" ? COLORS.primaryFill : COLORS.subtle, color: macro === "asana" ? "#fff" : COLORS.ink }}>
           Asana
         </button>
-        <button onClick={() => setMacro("pranayama")} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: macro === "pranayama" ? COLORS.primary : COLORS.subtle, color: macro === "pranayama" ? "#fff" : COLORS.ink }}>
+        <button onClick={() => setMacro("pranayama")} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: macro === "pranayama" ? COLORS.primaryFill : COLORS.subtle, color: macro === "pranayama" ? "#fff" : COLORS.ink }}>
           Pranayama
         </button>
       </div>
@@ -506,7 +517,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
             <button
               onClick={() => setCategoryFilter("all")}
               className="rounded-lg font-semibold"
-              style={{ fontSize: 13, padding: "7px 15px", background: categoryFilter === "all" ? COLORS.primary : COLORS.subtle, color: categoryFilter === "all" ? "#fff" : COLORS.ink }}
+              style={{ fontSize: 13, padding: "7px 15px", background: categoryFilter === "all" ? COLORS.primaryFill : COLORS.subtle, color: categoryFilter === "all" ? "#fff" : COLORS.ink }}
             >
               Tutte
             </button>
@@ -515,7 +526,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
                 key={c.id}
                 onClick={() => setCategoryFilter(c.id)}
                 className="rounded-lg font-semibold"
-                style={{ fontSize: 13, padding: "7px 15px", background: categoryFilter === c.id ? COLORS.primary : COLORS.subtle, color: categoryFilter === c.id ? "#fff" : COLORS.ink }}
+                style={{ fontSize: 13, padding: "7px 15px", background: categoryFilter === c.id ? COLORS.primaryFill : COLORS.subtle, color: categoryFilter === c.id ? "#fff" : COLORS.ink }}
               >
                 {c.name}
               </button>
@@ -530,7 +541,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
                   return (
                     <div key={c.id} className="flex items-center justify-between">
                       <span style={{ fontSize: 12.5, color: COLORS.ink }}>{c.name}</span>
-                      <button onClick={() => handleDeleteCategory(c.id)} disabled={used} title={used ? "In uso" : "Elimina categoria"} style={{ color: used ? COLORS.border : COLORS.danger }}>
+                      <button onClick={() => ask({ title: `Eliminare la categoria ${c.name}?`, onConfirm: () => handleDeleteCategory(c.id) })} disabled={used} title={used ? "In uso" : "Elimina categoria"} style={{ color: used ? COLORS.border : COLORS.danger }}>
                         <Trash2 size={13} />
                       </button>
                     </div>
@@ -579,7 +590,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
                       fontWeight: 600,
                       padding: "4px 11px",
                       border: `1px solid ${active ? COLORS.primary : COLORS.border}`,
-                      background: active ? COLORS.primary : "transparent",
+                      background: active ? COLORS.primaryFill : "transparent",
                       color: active ? "#fff" : COLORS.inkSoft,
                     }}
                   >
@@ -609,7 +620,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
         <button onClick={() => setShowImport(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium" style={{ border: `1px solid ${COLORS.border}` }}>
           <Upload size={15} /> Importa CSV
         </button>
-        <button onClick={() => startNew()} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primary }}>
+        <button onClick={() => startNew()} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: COLORS.primaryFill }}>
           <Plus size={15} /> Nuova posizione
         </button>
       </div>
@@ -746,7 +757,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
             + Variante
           </button>
         )}
-        <button onClick={() => handleDeletePose(p.id)} title="Elimina posizione" style={{ color: COLORS.inkSoft }}>
+        <button onClick={() => askDeletePose(p.id)} title="Elimina posizione" style={{ color: COLORS.inkSoft }}>
           <Trash2 size={14} />
         </button>
       </div>
@@ -808,7 +819,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
             <IconButton
               onClick={(e) => {
                 e.stopPropagation();
-                handleDeletePose(p.id);
+                askDeletePose(p.id);
               }}
               title="Elimina posizione"
               style={{ width: 28, height: 28, background: withAlpha(COLORS.card, 85), color: COLORS.danger }}
@@ -827,7 +838,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
           {p.tags.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {p.tags.map((t) => (
-                <span key={t} style={{ fontSize: 10.5, fontWeight: 600, color: COLORS.primary, background: withAlpha(COLORS.primary, 12), borderRadius: 999, padding: "1px 7px" }}>
+                <span key={t} style={{ fontSize: 12, fontWeight: 600, color: COLORS.primary, background: withAlpha(COLORS.primary, 12), borderRadius: 999, padding: "1px 7px" }}>
                   {t}
                 </span>
               ))}
@@ -864,13 +875,13 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
                       </div>
                       <div className="flex-1" style={{ minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.ink }}>{vName}</div>
-                        {v.tags.length > 0 && <div style={{ fontSize: 10, color: COLORS.inkSoft }}>{v.tags.join(" · ")}</div>}
+                        {v.tags.length > 0 && <div style={{ fontSize: 11, color: COLORS.inkSoft }}>{v.tags.join(" · ")}</div>}
                       </div>
                     </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleDeletePose(v.id);
+                        askDeletePose(v.id);
                       }}
                       title="Elimina variante"
                       style={{ color: COLORS.inkSoft, flexShrink: 0 }}
@@ -889,7 +900,7 @@ export function PoseCatalogView({ supabase }: { supabase: SupabaseClient }) {
               startNew(p.id);
             }}
             className="self-start mt-1.5"
-            style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.primaryDark }}
+            style={{ fontSize: 12, fontWeight: 600, color: COLORS.primaryDark }}
           >
             + Variante
           </button>

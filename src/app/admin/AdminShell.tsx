@@ -1,10 +1,10 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Calendar as CalendarIcon, Users, Wallet, PiggyBank, Bell, History, BarChart3, Settings as SettingsIcon, Check, AlertCircle, Ticket, Calculator, Route, BookOpen, ArrowLeft, ClipboardList, ScrollText, CalendarClock, Sparkles } from "lucide-react";
+import { Calendar as CalendarIcon, Users, Wallet, PiggyBank, Bell, History, BarChart3, Settings as SettingsIcon, Ticket, Calculator, Route, BookOpen, ClipboardList, ScrollText, CalendarClock, Sparkles, Sun, MoreHorizontal } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { logout } from "@/app/actions";
 import { COLORS } from "./colors";
@@ -12,9 +12,10 @@ import { Logo } from "./Logo";
 import { dateKey, classEffectivePrice, isPastClass, overdueClassPayments } from "./utils";
 import { classTitle } from "@/lib/classTitle";
 import { ThemeToggle } from "./ThemeToggle";
+import { BottomNav, Toast, toastTone, useToast, type ToastAction } from "./ui";
 import { NotificationsPanel } from "./NotificationsPanel";
 import { detachPushSubscription, PushOwnershipSync } from "./PushSettings";
-import { MoreMenu, type MoreMenuItem } from "./MoreMenu";
+import { MoreMenu, MoreSheet, type MoreMenuGroup } from "./MoreMenu";
 import * as db from "./data";
 import { adminResetClientPassword, adminGetClientAuthStatus, adminResendActivationEmail, adminResendPasswordReset, notifyClassChanged } from "./actions";
 import { ScheduleChangeNotifyModal } from "./ScheduleChangeNotifyModal";
@@ -39,19 +40,46 @@ import type {
   Settings,
 } from "./types";
 
-const moreMenuItems: MoreMenuItem[] = [
-  { key: "individual-requests", label: "Lezioni individuali", icon: CalendarClock },
-  { key: "events", label: "Eventi", icon: Ticket },
-  { key: "surveys", label: "Sondaggi", icon: ClipboardList },
-  { key: "earnings", label: "Guadagni", icon: PiggyBank },
-  { key: "tools", label: "Strumenti", icon: Calculator },
-  { key: "sequences", label: "Sequenze", icon: Route },
-  { key: "pose-catalog", label: "Catalogo", icon: BookOpen },
-  { key: "notices", label: "Avvisi e comunicazioni", icon: Bell },
-  { key: "worklog", label: "Registro", icon: History },
-  { key: "automation-logs", label: "Log automazioni", icon: ScrollText },
-  { key: "stats", label: "Statistiche", icon: BarChart3 },
-  { key: "settings", label: "Impostazioni", icon: SettingsIcon },
+// Le voci meno quotidiane, raggruppate per argomento: stesso elenco nel menu a
+// tendina del computer e nel pannello "Altro" del telefono.
+const moreMenuGroups: MoreMenuGroup[] = [
+  {
+    label: "Classi",
+    items: [
+      { key: "individual-requests", label: "Classi individuali", icon: CalendarClock },
+      { key: "events", label: "Eventi", icon: Ticket },
+    ],
+  },
+  {
+    label: "Pratica",
+    items: [
+      { key: "sequences", label: "Sequenze", icon: Route },
+      { key: "pose-catalog", label: "Catalogo posizioni", icon: BookOpen },
+    ],
+  },
+  {
+    label: "Comunicazione",
+    items: [
+      { key: "notices", label: "Avvisi", icon: Bell },
+      { key: "surveys", label: "Sondaggi", icon: ClipboardList },
+    ],
+  },
+  {
+    label: "Conti",
+    items: [
+      { key: "earnings", label: "Guadagni", icon: PiggyBank },
+      { key: "tools", label: "Strumenti", icon: Calculator },
+    ],
+  },
+  {
+    label: "Sistema",
+    items: [
+      { key: "stats", label: "Statistiche", icon: BarChart3 },
+      { key: "worklog", label: "Registro", icon: History },
+      { key: "automation-logs", label: "Log automazioni", icon: ScrollText },
+      { key: "settings", label: "Impostazioni", icon: SettingsIcon },
+    ],
+  },
 ];
 
 type AdminContextValue = {
@@ -74,7 +102,7 @@ type AdminContextValue = {
   levelById: Record<string, Level>;
   classesByDay: Record<string, ClassItem[]>;
   recentClientIds: string[];
-  showToast: (msg: string) => void;
+  showToast: (msg: string, action?: ToastAction) => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   saveClassItem: (item: ClassItem) => Promise<void>;
@@ -112,6 +140,7 @@ type AdminContextValue = {
   sendPersonalNotices: (clientIds: string[], message: string) => Promise<void>;
   deleteClientNotice: (id: string) => void;
   overdue: { clientCount: number; total: number };
+  pendingRequests: number;
 };
 
 const AdminContext = createContext<AdminContextValue | null>(null);
@@ -126,7 +155,8 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
   const supabase = useMemo(() => createClient(), []);
   const pathname = usePathname();
   const router = useRouter();
-  const isHome = pathname === "/admin";
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [pendingRequests, setPendingRequests] = useState(0);
 
   const [classTypes, setClassTypes] = useState<ClassType[]>(initial.classTypes);
   const [levels, setLevels] = useState<Level[]>(initial.levels);
@@ -141,13 +171,15 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
   const [announcements, setAnnouncements] = useState<Announcement[]>(initial.announcements);
   const [clientNotices, setClientNotices] = useState<ClientNotice[]>(initial.clientNotices);
   const [notifications, setNotifications] = useState<NotificationItem[]>(initial.notifications);
-  const [toast, setToast] = useState("");
+  const { toast, show, dismiss } = useToast();
   const [classChange, setClassChange] = useState<{ before: ClassItem; after: ClassItem; change: EventChange } | null>(null);
 
-  function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(""), 2600);
-  }
+  const showToast = useCallback((msg: string, action?: ToastAction) => show(msg, { tone: toastTone(msg), action }), [show]);
+
+  // Richieste di classe individuale in attesa: il numero accanto ad "Altro".
+  useEffect(() => {
+    db.countPendingIndividualRequests(supabase).then(setPendingRequests).catch(() => {});
+  }, [supabase, pathname, notifications.length]);
 
   // Il database riassegna le lezioni ai pacchetti in ordine di data (la più
   // vicina consuma per prima lo slot): dopo ogni modifica rilegge classi e
@@ -200,14 +232,14 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
         (payload) => {
           const n = db.mapNotification(payload.new as Parameters<typeof db.mapNotification>[0]);
           setNotifications((cur) => [n, ...cur]);
-          showToast(`${n.title}: ${n.message}`);
+          show(`${n.title}. ${n.message}`);
         }
       )
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [supabase]);
+  }, [supabase, show]);
 
   function markNotificationRead(id: string) {
     setNotifications((cur) => cur.map((n) => (n.id === id ? { ...n, read: true } : n)));
@@ -266,8 +298,9 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
   // "fire and forget" di questo file) perché il flusso di accettazione di
   // una richiesta di lezione individuale deve aspettare che la lezione sia
   // davvero salvata prima di collegarci la richiesta — vedi
-  // src/app/admin/lezioni-individuali/page.tsx. L'errore resta gestito qui
-  // (toast) come per gli altri chiamanti, che continuano a non fare await.
+  // src/app/admin/lezioni-individuali/page.tsx. In caso di errore la modifica
+  // viene tolta dallo schermo e l'errore passa a chi ha chiamato, che lo mostra
+  // (i moduli restano aperti con i dati scritti).
   async function saveClassItem(item: ClassItem): Promise<void> {
     const prev = classes.find((c) => c.id === item.id);
     const wasFull = !!prev && prev.capacity > 0 && prev.clientIds.length >= prev.capacity;
@@ -279,7 +312,8 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
     try {
       await db.saveClass(supabase, item, prev);
     } catch {
-      showToast("Il salvataggio della classe non è riuscito.");
+      // Sullo schermo torna ciò che c'è davvero nel database.
+      setClasses((cur) => (prev ? cur.map((c) => (c.id === item.id ? prev : c)) : cur.filter((c) => c.id !== item.id)));
       throw new Error("Il salvataggio della classe non è riuscito.");
     }
     syncPackageAssignments();
@@ -297,10 +331,14 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
     }
   }
   function deleteClassItem(id: string) {
+    const prev = classes.find((c) => c.id === id);
     setClasses((cur) => cur.filter((c) => c.id !== id));
     db.deleteClass(supabase, id)
       .then(syncPackageAssignments)
-      .catch(() => showToast("L'eliminazione non è riuscita."));
+      .catch(() => {
+        if (prev) setClasses((cur) => [...cur, prev]);
+        showToast("L'eliminazione non è riuscita.");
+      });
   }
   function moveClass(id: string, targetDate: string) {
     const item = classes.find((c) => c.id === id);
@@ -311,7 +349,10 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
         syncPackageAssignments();
         askClassChangeNotice(item, { ...item, date: targetDate });
       })
-      .catch(() => showToast("Lo spostamento non è riuscito."));
+      .catch(() => {
+        setClasses((cur) => cur.map((c) => (c.id === id ? { ...c, date: item.date } : c)));
+        showToast("Lo spostamento non è riuscito.");
+      });
   }
   // Dopo un salvataggio riuscito: se giorno o orario sono cambiati, il
   // promemoria già mandato ("ci vediamo domani alle…") non vale più e va
@@ -339,9 +380,30 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
           : x
       )
     );
+    const before = c.payments[clientId] || { status: "unpaid" as const, amount: 0, price };
+    const restore = () =>
+      setClasses((cur) => cur.map((x) => (x.id === classId ? { ...x, payments: { ...x.payments, [clientId]: before } } : x)));
     db.markBookingPaid(supabase, classId, clientId, price)
-      .then(syncPackageAssignments)
-      .catch(() => showToast("Errore nel registrare il pagamento."));
+      .then(() => {
+        syncPackageAssignments();
+        const name = clients.find((x) => x.id === clientId)?.name;
+        showToast(name ? `Pagamento di ${name} registrato.` : "Pagamento registrato.", {
+          label: "Annulla",
+          onClick: () => {
+            restore();
+            db.setBookingPayment(supabase, classId, clientId, before)
+              .then(syncPackageAssignments)
+              .catch(() => {
+                syncPackageAssignments();
+                showToast("Errore nell'annullare il pagamento.");
+              });
+          },
+        });
+      })
+      .catch(() => {
+        restore();
+        showToast("Errore nel registrare il pagamento.");
+      });
   }
 
   // ---- clients ----
@@ -350,7 +412,9 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
       const exists = cur.some((c) => c.id === client.id);
       return exists ? cur.map((c) => (c.id === client.id ? client : c)) : [...cur, client];
     });
-    db.upsertClient(supabase, client).catch(() => showToast("Il salvataggio del cliente non è riuscito."));
+    db.upsertClient(supabase, client)
+      .then(() => showToast("Cliente salvato."))
+      .catch(() => showToast("Il salvataggio del cliente non è riuscito."));
   }
   function deleteClientItem(id: string) {
     setClients((cur) => cur.filter((c) => c.id !== id));
@@ -432,6 +496,7 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
     try {
       await db.updateClassType(supabase, id, patch);
       if (patch.packageEligible !== undefined) syncPackageAssignments();
+      showToast("Tipologia salvata.");
     } catch {
       showToast("Errore nel salvataggio della tipologia.");
     }
@@ -464,6 +529,7 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
     setLevels((cur) => cur.map((l) => (l.id === id ? { ...l, name } : l)));
     try {
       await db.updateLevel(supabase, id, name);
+      showToast("Livello salvato.");
     } catch {
       showToast("Errore nel salvataggio del livello.");
     }
@@ -472,6 +538,7 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
     setSettings(next);
     try {
       await db.saveSettings(supabase, next);
+      showToast("Impostazioni salvate.");
     } catch {
       showToast("Errore nel salvataggio delle impostazioni.");
     }
@@ -537,10 +604,14 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
       .catch(() => showToast("Errore nel salvataggio del pacchetto."));
   }
   function deletePackageItem(id: string) {
+    const prev = packages.find((p) => p.id === id);
     setPackages((cur) => cur.filter((p) => p.id !== id));
     db.deletePackage(supabase, id)
       .then(syncPackageAssignments)
-      .catch(() => showToast("Errore nell'eliminazione del pacchetto."));
+      .catch(() => {
+        if (prev) setPackages((cur) => [...cur, prev]);
+        showToast("Errore nell'eliminazione del pacchetto.");
+      });
   }
   async function addLedgerEntry(args: { clientId: string; kind: "debt" | "credit"; amount: number; note: string }) {
     try {
@@ -551,8 +622,12 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
     }
   }
   function deleteLedgerEntry(id: string) {
+    const prev = ledger.find((e) => e.id === id);
     setLedger((cur) => cur.filter((e) => e.id !== id));
-    db.deleteLedgerEntry(supabase, id).catch(() => showToast("Errore nell'eliminazione."));
+    db.deleteLedgerEntry(supabase, id).catch(() => {
+      if (prev) setLedger((cur) => [...cur, prev]);
+      showToast("Errore nell'eliminazione.");
+    });
   }
 
   // ---- expenses ----
@@ -606,6 +681,28 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
 
   // Ricalcolato a ogni render: le lezioni passano "nel passato" con il tempo.
   const overdue = overdueClassPayments(classes);
+  const overdueLabel = `${overdue.clientCount} ${overdue.clientCount === 1 ? "cliente" : "clienti"} con pagamenti arretrati`;
+
+  const mainNav = [
+    { href: "/admin", label: "Oggi", icon: Sun, active: pathname === "/admin", badge: 0 },
+    { href: "/admin/calendario", label: "Calendario", icon: CalendarIcon, active: pathname === "/admin/calendario", badge: 0 },
+    { href: "/admin/clienti", label: "Clienti", icon: Users, active: pathname === "/admin/clienti", badge: 0 },
+    { href: "/admin/pagamenti", label: "Pagamenti", icon: Wallet, active: pathname === "/admin/pagamenti", badge: overdue.clientCount },
+  ];
+  const moreBadges: Record<string, number> = { "individual-requests": pendingRequests };
+  const goTo = (key: string) => requestLeave(() => router.push(ADMIN_ROUTE_BY_KEY[key]));
+  const logoutForm = (
+    <form
+      action={async () => {
+        await detachPushSubscription("admin");
+        await logout();
+      }}
+    >
+      <button type="submit" className="text-sm font-medium px-2" style={{ minHeight: 40, color: COLORS.inkSoft }}>
+        Esci
+      </button>
+    </form>
+  );
 
   const value: AdminContextValue = {
     supabase,
@@ -665,6 +762,7 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
     sendPersonalNotices,
     deleteClientNotice,
     overdue,
+    pendingRequests,
   };
 
   return (
@@ -675,93 +773,87 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
           <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
             <Logo kicker="Gestionale" href="/admin" />
 
-            <div className="flex items-center gap-1.5 flex-wrap justify-end">
-              <div className="hidden md:flex rounded-lg overflow-hidden" style={{ border: `1px solid ${COLORS.border}` }}>
-                <Link
-                  href="/admin/calendario"
-                  className="px-2.5 py-2 text-sm font-medium flex items-center gap-1.5"
-                  style={{ background: pathname === "/admin/calendario" ? COLORS.primary : "transparent", color: pathname === "/admin/calendario" ? "#fff" : COLORS.ink }}
-                >
-                  <CalendarIcon size={15} /> <span className="hidden sm:inline">Calendario</span>
-                </Link>
-                <Link
-                  href="/admin/clienti"
-                  className="px-2.5 py-2 text-sm font-medium flex items-center gap-1.5"
-                  style={{ background: pathname === "/admin/clienti" ? COLORS.primary : "transparent", color: pathname === "/admin/clienti" ? "#fff" : COLORS.ink }}
-                >
-                  <Users size={15} /> <span className="hidden sm:inline">Clienti</span>
-                </Link>
-                <Link
-                  href="/admin/pagamenti"
-                  className="px-2.5 py-2 text-sm font-medium flex items-center gap-1.5"
-                  style={{ background: pathname === "/admin/pagamenti" ? COLORS.primary : "transparent", color: pathname === "/admin/pagamenti" ? "#fff" : COLORS.ink }}
-                >
-                  <Wallet size={15} /> <span className="hidden sm:inline">Pagamenti</span>
-                  {overdue.clientCount > 0 && (
-                    <span
-                      title={`${overdue.clientCount} ${overdue.clientCount === 1 ? "cliente" : "clienti"} con pagamenti arretrati`}
-                      className="rounded-full text-white flex items-center justify-center"
-                      style={{ minWidth: 17, height: 17, padding: "0 4px", fontSize: 10, fontWeight: 700, background: COLORS.danger }}
+            <div className="flex items-center gap-1.5 justify-end">
+              <nav aria-label="Sezioni principali" className="hidden md:flex rounded-lg overflow-hidden" style={{ border: `1px solid ${COLORS.border}` }}>
+                {mainNav.map((n) => {
+                  const Icon = n.icon;
+                  return (
+                    <Link
+                      key={n.href}
+                      href={n.href}
+                      aria-current={n.active ? "page" : undefined}
+                      className="px-2.5 text-sm font-medium flex items-center gap-1.5"
+                      style={{ minHeight: 40, background: n.active ? COLORS.primaryFill : "transparent", color: n.active ? "#fff" : COLORS.ink }}
                     >
-                      {overdue.clientCount}
-                    </span>
-                  )}
-                </Link>
-              </div>
+                      <Icon size={15} /> {n.label}
+                      {!!n.badge && (
+                        <span
+                          title={overdueLabel}
+                          className="rounded-full text-white flex items-center justify-center"
+                          style={{ minWidth: 19, height: 19, padding: "0 4px", fontSize: 12, fontWeight: 700, background: COLORS.dangerFill }}
+                        >
+                          {n.badge}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </nav>
               <div className="hidden md:block">
-                <MoreMenu items={moreMenuItems} activeKey={currentMoreKey ?? ""} onSelect={(key) => requestLeave(() => router.push(ADMIN_ROUTE_BY_KEY[key]))} />
+                <MoreMenu groups={moreMenuGroups} activeKey={currentMoreKey ?? ""} onSelect={goTo} badges={moreBadges} />
               </div>
-              {!isHome && (
-                <Link
-                  href="/admin"
-                  className="md:hidden flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-medium"
-                  style={{ border: `1px solid ${COLORS.border}`, color: COLORS.ink }}
-                >
-                  <ArrowLeft size={15} /> Home
-                </Link>
-              )}
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <Link
-                  href="/?anteprima=1"
-                  title="Vai alla copertina del sito"
-                  aria-label="Vai alla copertina del sito"
-                  className="px-2.5 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5"
-                  style={{ border: `1px solid ${COLORS.border}`, color: COLORS.ink }}
-                >
-                  <Sparkles size={15} /> <span className="hidden sm:inline">Copertina</span>
-                </Link>
-                <div className="hidden md:block">
-                  <NotificationsPanel notifications={notifications} onMarkRead={markNotificationRead} onMarkAllRead={markAllNotificationsRead} />
-                </div>
-                <ThemeToggle />
-                <form
-                  action={async () => {
-                    await detachPushSubscription("admin");
-                    await logout();
-                  }}
-                >
-                  <button type="submit" className="text-sm font-medium px-1.5" style={{ color: COLORS.inkSoft }}>
-                    Esci
-                  </button>
-                </form>
+              <Link
+                href="/?anteprima=1"
+                title="Vai alla copertina del sito"
+                aria-label="Vai alla copertina del sito"
+                className="hidden md:flex items-center justify-center rounded-lg"
+                style={{ width: 40, height: 40, border: `1px solid ${COLORS.border}`, color: COLORS.ink }}
+              >
+                <Sparkles size={16} />
+              </Link>
+              <NotificationsPanel notifications={notifications} onMarkRead={markNotificationRead} onMarkAllRead={markAllNotificationsRead} />
+              <div className="hidden md:flex items-center gap-1.5">
+                <ThemeToggle size={40} />
+                {logoutForm}
               </div>
             </div>
           </div>
 
-          {toast && (
-            <div className="mb-4 flex items-center gap-2 text-sm rounded-lg px-3 py-2" style={{ background: COLORS.subtle, color: COLORS.primaryDark }}>
-              {toast.startsWith("Errore") || toast.includes("non è riuscit") || toast.includes("già una classe") ? (
-                <AlertCircle size={15} color={COLORS.danger} />
-              ) : (
-                <Check size={15} />
-              )}
-              {toast}
-            </div>
-          )}
-
           {children}
+          <div aria-hidden="true" style={{ height: "var(--bottom-nav-space)" }} />
         </div>
+
+        <BottomNav
+          label="Navigazione"
+          items={[
+            ...mainNav.map((n) => ({ ...n, badge: n.badge || undefined, badgeLabel: overdueLabel })),
+            {
+              label: "Altro",
+              icon: MoreHorizontal,
+              active: !mainNav.some((n) => n.active),
+              onClick: () => setMoreOpen(true),
+              badge: pendingRequests || undefined,
+              badgeLabel: `${pendingRequests} richieste di classe individuale in attesa`,
+            },
+          ]}
+        />
       </div>
+
+      {moreOpen && (
+        <MoreSheet
+          groups={moreMenuGroups}
+          activeKey={currentMoreKey ?? ""}
+          badges={moreBadges}
+          onClose={() => setMoreOpen(false)}
+          onSelect={(key) => {
+            setMoreOpen(false);
+            goTo(key);
+          }}
+          footer={logoutForm}
+        />
+      )}
+
+      <Toast toast={toast} onDismiss={dismiss} />
 
       {classChange && (
         <ScheduleChangeNotifyModal
@@ -777,7 +869,7 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
           onClose={() => setClassChange(null)}
           onConfirm={async () => {
             const res = await notifyClassChanged(classChange.after.id, classChange.change);
-            if (res.ok) showToast(`Avviso inviato a ${res.recipients ?? 0} — notifiche sul telefono: ${res.pushed ?? 0}.`);
+            if (res.ok) showToast(`Avviso inviato a ${res.recipients ?? 0} persone, ${res.pushed ?? 0} notifiche sul telefono.`);
             return res;
           }}
         />

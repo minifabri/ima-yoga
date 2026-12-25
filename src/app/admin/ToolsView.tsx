@@ -82,7 +82,7 @@ export function ToolsView({ supabase }: { supabase: SupabaseClient }) {
         <button
           onClick={() => setEditing("new")}
           className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white"
-          style={{ background: COLORS.primary }}
+          style={{ background: COLORS.primaryFill }}
         >
           <Plus size={15} /> Nuovo conto
         </button>
@@ -128,7 +128,7 @@ export function ToolsView({ supabase }: { supabase: SupabaseClient }) {
                       {ev && (
                         <span
                           className="inline-flex items-center gap-1 rounded-full"
-                          style={{ fontSize: 10.5, fontWeight: 600, color: COLORS.primaryDark, background: withAlpha(COLORS.primary, 10), padding: "1px 8px" }}
+                          style={{ fontSize: 12, fontWeight: 600, color: COLORS.primaryDark, background: withAlpha(COLORS.primary, 10), padding: "1px 8px" }}
                         >
                           <Link2 size={10} /> {ev.name}
                         </span>
@@ -143,7 +143,7 @@ export function ToolsView({ supabase }: { supabase: SupabaseClient }) {
                   </div>
                 </button>
                 {confirmDeleteId === b.id ? (
-                  <button onClick={() => handleRowDelete(b.id)} className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white flex-shrink-0" style={{ background: COLORS.danger }}>
+                  <button onClick={() => handleRowDelete(b.id)} className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white flex-shrink-0" style={{ background: COLORS.dangerFill }}>
                     Conferma
                   </button>
                 ) : (

@@ -84,7 +84,7 @@ export function SurveyReminderModal({
         ) : (
           <>
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: COLORS.inkSoft }}>Destinatari (chi non ha ancora risposto)</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft }}>Destinatari (chi non ha ancora risposto)</div>
               <button
                 type="button"
                 onClick={() => setShowPreview(true)}
@@ -94,11 +94,11 @@ export function SurveyReminderModal({
                 <Eye size={12} /> Anteprima email
               </button>
             </div>
-            <div className="mb-2" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+            <div className="mb-2" style={{ fontSize: 12, color: COLORS.inkSoft }}>
               L&apos;email arriva solo a chi ha acconsentito a ricevere email su nuove classi, eventi e sondaggi.
             </div>
             {respondedCount > 0 && (
-              <div className="mb-2" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+              <div className="mb-2" style={{ fontSize: 12, color: COLORS.inkSoft }}>
                 {respondedCount} {respondedCount === 1 ? "cliente ha" : "clienti hanno"} già risposto e{" "}
                 {respondedCount === 1 ? "è escluso" : "sono esclusi"} automaticamente.
               </div>
@@ -169,7 +169,7 @@ export function SurveyReminderModal({
           onClick={handleSend}
           disabled={includedIds.length === 0 || sending}
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
-          style={{ background: COLORS.primary }}
+          style={{ background: COLORS.primaryFill }}
         >
           <Send size={14} /> {sending ? "Invio…" : `Invia a ${includedIds.length || ""} ${includedIds.length === 1 ? "cliente" : "clienti"}`.trim()}
         </button>

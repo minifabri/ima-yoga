@@ -25,7 +25,7 @@ export default function ClassiPage() {
           <p className="cover-overlay-kicker">Pratica</p>
           <h1 className="cover-overlay-title">Una pratica, diversi modi di esplorarla.</h1>
           <p className="cover-overlay-paragraph">
-            Le mie lezioni nascono da una base Vinyasa e integrano lavoro su forza, mobilità, respiro e consapevolezza.
+            Le mie classi nascono da una base Vinyasa e integrano lavoro su forza, mobilità, respiro e consapevolezza.
           </p>
           <p className="cover-overlay-paragraph">
             Alcune classi sono più dinamiche, altre rallentano. Alcune lavorano sulla flessibilità o sulla forza, altre

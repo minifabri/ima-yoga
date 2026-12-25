@@ -109,7 +109,7 @@ export function StatsView({ supabase }: { supabase: SupabaseClient }) {
                 key={opt.key}
                 onClick={() => setDays(opt.key)}
                 className="px-3 py-1.5 text-sm font-medium whitespace-nowrap"
-                style={{ background: days === opt.key ? COLORS.primary : "transparent", color: days === opt.key ? "#fff" : COLORS.ink }}
+                style={{ background: days === opt.key ? COLORS.primaryFill : "transparent", color: days === opt.key ? "#fff" : COLORS.ink }}
               >
                 {opt.label}
               </button>
@@ -166,7 +166,7 @@ export function StatsView({ supabase }: { supabase: SupabaseClient }) {
                     </div>
                   ))}
                 </div>
-                <div className="flex items-center justify-between mt-2" style={{ fontSize: 10.5, color: COLORS.inkSoft }}>
+                <div className="flex items-center justify-between mt-2" style={{ fontSize: 12, color: COLORS.inkSoft }}>
                   <span>{formatDay(stats.daily[0].day)}</span>
                   <span className="flex items-center gap-1">
                     <span style={{ width: 5, height: 5, borderRadius: 999, background: COLORS.gold, display: "inline-block" }} /> giorno con registrazioni
@@ -192,7 +192,7 @@ export function StatsView({ supabase }: { supabase: SupabaseClient }) {
                       <span style={{ fontWeight: 700, color: COLORS.primaryDark }}>{p.views}</span>
                     </div>
                     <div style={{ height: 5, borderRadius: 999, background: COLORS.subtle, overflow: "hidden" }}>
-                      <div style={{ height: "100%", width: `${(p.views / maxByPath) * 100}%`, background: COLORS.primary, borderRadius: 999 }} />
+                      <div style={{ height: "100%", width: `${(p.views / maxByPath) * 100}%`, background: COLORS.primaryFill, borderRadius: 999 }} />
                     </div>
                   </div>
                 ))}

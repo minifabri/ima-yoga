@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { X, Check, Trash2, UserPlus, Mail } from "lucide-react";
 import { Modal, Badge, CapacityBar } from "./ui";
+import { formatDateLong } from "@/lib/dates";
 import { COLORS, withAlpha } from "./colors";
 import { createClient } from "@/lib/supabase/client";
 import * as db from "./data";
@@ -45,7 +46,7 @@ export function EventBookingsPanel({ event, onClose }: { event: EventItem; onClo
         <div>
           <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600, color: COLORS.heading }}>{event.name}</div>
           <div style={{ fontSize: 12, color: COLORS.inkSoft }}>
-            {event.date} · {event.time}
+            {formatDateLong(event.date)}, {event.time}
           </div>
         </div>
         <button onClick={onClose} className="flex items-center justify-center" style={{ width: 36, height: 36 }}>
@@ -84,11 +85,11 @@ export function EventBookingsPanel({ event, onClose }: { event: EventItem; onClo
                     )}
                   </div>
                   {b.guestEmail && (
-                    <div className="flex items-center gap-1" style={{ fontSize: 11.5, color: COLORS.inkSoft }}>
+                    <div className="flex items-center gap-1" style={{ fontSize: 12, color: COLORS.inkSoft }}>
                       <Mail size={11} /> {b.guestEmail}
                     </div>
                   )}
-                  <div style={{ fontSize: 11.5, color: COLORS.inkSoft }}>{formatLune(b.price * (b.plusOne ? 2 : 1))}</div>
+                  <div style={{ fontSize: 12, color: COLORS.inkSoft }}>{formatLune(b.price * (b.plusOne ? 2 : 1))}</div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -103,7 +104,7 @@ export function EventBookingsPanel({ event, onClose }: { event: EventItem; onClo
                     <Check size={12} /> {b.paymentStatus === "paid" ? "Pagato" : "Da pagare"}
                   </button>
                   {confirmDeleteId === b.id ? (
-                    <button onClick={() => removeBooking(b.id)} className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white" style={{ background: COLORS.danger }}>
+                    <button onClick={() => removeBooking(b.id)} className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-white" style={{ background: COLORS.dangerFill }}>
                       Conferma
                     </button>
                   ) : (
