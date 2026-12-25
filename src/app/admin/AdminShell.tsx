@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Calendar as CalendarIcon, Users, Wallet, PiggyBank, Bell, History, BarChart3, Settings as SettingsIcon, Ticket, Calculator, Route, BookOpen, ClipboardList, ScrollText, CalendarClock, Sparkles, Sun, MoreHorizontal } from "lucide-react";
+import { Calendar as CalendarIcon, Users, Wallet, PiggyBank, Bell, History, BarChart3, Settings as SettingsIcon, Ticket, Calculator, Route, BookOpen, ClipboardList, ScrollText, CalendarClock, Sparkles, House, MoreHorizontal } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { logout } from "@/app/actions";
 import { COLORS } from "./colors";
@@ -42,7 +42,7 @@ import type {
 
 // Le voci meno quotidiane, raggruppate per argomento: stesso elenco nel menu a
 // tendina del computer e nel pannello "Altro" del telefono.
-const moreMenuGroups: MoreMenuGroup[] = [
+export const moreMenuGroups: MoreMenuGroup[] = [
   {
     label: "Classi",
     items: [
@@ -684,7 +684,7 @@ export function AdminShell({ initial, children }: { initial: AdminData; children
   const overdueLabel = `${overdue.clientCount} ${overdue.clientCount === 1 ? "cliente" : "clienti"} con pagamenti arretrati`;
 
   const mainNav = [
-    { href: "/admin", label: "Oggi", icon: Sun, active: pathname === "/admin", badge: 0 },
+    { href: "/admin", label: "Home", icon: House, active: pathname === "/admin", badge: 0 },
     { href: "/admin/calendario", label: "Calendario", icon: CalendarIcon, active: pathname === "/admin/calendario", badge: 0 },
     { href: "/admin/clienti", label: "Clienti", icon: Users, active: pathname === "/admin/clienti", badge: 0 },
     { href: "/admin/pagamenti", label: "Pagamenti", icon: Wallet, active: pathname === "/admin/pagamenti", badge: overdue.clientCount },

@@ -69,7 +69,20 @@ export function CalendarContent() {
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [publishing, setPublishing] = useState(false);
 
-  // Arrivo da "Oggi" (?data=…&classe=…): apre subito la scheda di quella classe.
+  // Scorciatoia "Nuova classe" della Home (?nuova=1): apre il modulo già pronto,
+  // sul primo giorno feriale perché sabato e domenica ci sono solo eventi.
+  const wantsNew = searchParams.get("nuova") === "1";
+  const [openedNew, setOpenedNew] = useState(false);
+  if (wantsNew !== openedNew) {
+    setOpenedNew(wantsNew);
+    if (wantsNew) {
+      const date = new Date();
+      while (date.getDay() === 0 || date.getDay() === 6) date.setDate(date.getDate() + 1);
+      setClassModal({ mode: "new", date });
+    }
+  }
+
+  // Arrivo dalla Home (?data=…&classe=…): apre subito la scheda di quella classe.
   const linkedId = searchParams.get("classe");
   const [openedLink, setOpenedLink] = useState<string | null>(null);
   if (linkedId !== openedLink) {
@@ -85,10 +98,11 @@ export function CalendarContent() {
 
   useEffect(() => {
     const monthKey = dateKey(viewDate);
-    if (searchParams.get("data") === monthKey && !searchParams.get("classe")) return;
+    if (searchParams.get("data") === monthKey && !searchParams.get("classe") && !searchParams.get("nuova")) return;
     const params = new URLSearchParams(searchParams.toString());
     params.set("data", monthKey);
     params.delete("classe");
+    params.delete("nuova");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewDate, pathname]);
