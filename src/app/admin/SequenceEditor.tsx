@@ -50,7 +50,7 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { COLORS, withAlpha } from "./colors";
-import { Field, Modal, Switch, inputStyle } from "./ui";
+import { AutoGrowTextarea, Field, Modal, Switch, inputStyle } from "./ui";
 import { swapSides } from "./utils";
 import { saveSequence, deleteSequence, fetchSequenceTemplate } from "./data";
 import { notifySequenceAssigned } from "./actions";
@@ -1190,12 +1190,11 @@ export function SequenceEditor({
 
       <div className="mb-4">
         <Field label="Descrizione (facoltativa)">
-          <textarea
+          <AutoGrowTextarea
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={setDescription}
             placeholder="Note sull'obiettivo o il contesto di questa sequenza, visibili anche all'allievo…"
-            rows={2}
-            style={{ ...inputStyle, resize: "vertical" }}
+            minRows={2}
           />
         </Field>
       </div>
@@ -1863,19 +1862,21 @@ function ItemBreathSection({ item, onUpdate }: { item: EditItem; onUpdate: (patc
       {(inhaleOn || exhaleOn) && (
         <div className="flex flex-col gap-1 mt-1">
           {inhaleOn && (
-            <input
+            <AutoGrowTextarea
+              singleLine
               value={item.onInhale ?? ""}
-              onChange={(e) => onUpdate({ onInhale: e.target.value })}
+              onChange={(onInhale) => onUpdate({ onInhale })}
               placeholder="cosa fai durante l'inspiro (facoltativo)"
-              style={{ ...inputStyle, padding: "3px 6px", fontSize: 11.5 }}
+              style={{ padding: "3px 6px", fontSize: 11.5 }}
             />
           )}
           {exhaleOn && (
-            <input
+            <AutoGrowTextarea
+              singleLine
               value={item.onExhale ?? ""}
-              onChange={(e) => onUpdate({ onExhale: e.target.value })}
+              onChange={(onExhale) => onUpdate({ onExhale })}
               placeholder="cosa fai durante l'espiro (facoltativo)"
-              style={{ ...inputStyle, padding: "3px 6px", fontSize: 11.5 }}
+              style={{ padding: "3px 6px", fontSize: 11.5 }}
             />
           )}
         </div>
@@ -2265,7 +2266,6 @@ function ItemRow({
               style={{ ...inputStyle, border: "none", background: "transparent", padding: 0, fontSize: 13, fontWeight: 600, color: COLORS.ink }}
             />
           )}
-          <input value={item.note} onChange={(e) => onUpdate({ note: e.target.value })} placeholder="nota (facoltativa)" style={{ ...inputStyle, padding: "4px 8px", fontSize: 12, marginTop: 2 }} />
         </div>
         <button onClick={onReplace} title="Sostituisci posizione" style={{ color: COLORS.inkSoft }}>
           <Replace size={13} />
@@ -2299,6 +2299,11 @@ function ItemRow({
         <button onClick={onRemove} title="Rimuovi" style={{ color: COLORS.inkSoft }}>
           <X size={14} />
         </button>
+      </div>
+      {/* Su una riga propria, a tutta larghezza: accanto ai pulsanti, su
+          telefono, resterebbe una colonnina strettissima. */}
+      <div className="mt-1.5" style={{ paddingLeft: 22 }}>
+        <AutoGrowTextarea singleLine value={item.note} onChange={(note) => onUpdate({ note })} placeholder="nota (facoltativa)" style={{ padding: "4px 8px", fontSize: 12 }} />
       </div>
       <ItemMetaSection item={item} onUpdate={onUpdate} />
       <ItemBreathSection item={item} onUpdate={onUpdate} />
