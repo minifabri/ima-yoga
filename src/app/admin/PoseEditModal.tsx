@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { COLORS } from "./colors";
-import { AutoGrowTextarea, Field, Modal, inputStyle, useUnsavedGuard } from "./ui";
+import { AutoGrowTextarea, Field, FieldGroup, Modal, inputStyle, useUnsavedGuard } from "./ui";
 import { savePose, deletePoseThumbnail } from "./data";
 import { PoseImageUploader, type PoseImageUploaderHandle } from "./PoseImageUploader";
 import { PoseDetailModal } from "./PoseDetailModal";
@@ -163,13 +163,13 @@ export function PoseEditModal({
               style={inputStyle}
             />
           </Field>
-          <Field label={isVariant ? "Drishti (sovrascrive quella ereditata)" : "Drishti"}>
+          <FieldGroup label={isVariant ? "Drishti (sovrascrive quella ereditata)" : "Drishti"}>
             <DrishtiPicker
               value={draft.drishti}
               inherited={isVariant ? (parentPose?.drishti ?? null) : null}
               onChange={(v) => setDraft((d) => ({ ...d, drishti: v }))}
             />
-          </Field>
+          </FieldGroup>
         </div>
         <div className="mb-3">
           <Field label="Categoria">

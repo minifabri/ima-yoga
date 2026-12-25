@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Trash2, Eye, EyeOff, ExternalLink, Mail, Bell, Search, UserCheck } from "lucide-react";
-import { Modal, Field, Switch, inputStyle, ImageUploadField, CloseButton, useUnsavedGuard } from "./ui";
+import { Modal, Field, FieldGroup, Switch, inputStyle, ImageUploadField, CloseButton, useUnsavedGuard } from "./ui";
 import { COLORS, withAlpha } from "./colors";
 import { slugify } from "./utils";
 import { RichTextEditor } from "./RichTextEditor";
@@ -351,9 +351,9 @@ export function SurveyFormModal({
           </Field>
         </div>
 
-        <Field label="Descrizione">
+        <FieldGroup label="Descrizione">
           <RichTextEditor value={descriptionHtml} onChange={setDescriptionHtml} />
-        </Field>
+        </FieldGroup>
 
         <div className="mt-4 pt-4" style={{ borderTop: `1px solid ${COLORS.border}` }}>
           <SurveyQuestionsEditor questions={questions} onChange={setQuestions} />
