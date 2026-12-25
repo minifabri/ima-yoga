@@ -659,6 +659,51 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
+// Area di testo che si allunga da sola con il contenuto, così il testo è
+// sempre visibile per intero senza scorrere né trascinare l'angolo. Una copia
+// invisibile del testo sta nella stessa cella di griglia e ne detta l'altezza:
+// niente misure in JS, quindi segue anche i cambi di larghezza e non fa
+// saltare lo scroll mentre si scrive (vedi .autogrow in globals.css).
+// Con singleLine il testo va a capo solo visivamente: Invio chiude il campo e
+// gli a capo incollati diventano spazi.
+export function AutoGrowTextarea({
+  value,
+  onChange,
+  placeholder,
+  minRows = 1,
+  singleLine = false,
+  style,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  minRows?: number;
+  singleLine?: boolean;
+  style?: CSSProperties;
+}) {
+  const textStyle: CSSProperties = { ...inputStyle, lineHeight: 1.5, ...style };
+  return (
+    <div className="autogrow">
+      <div aria-hidden="true" className="autogrow-mirror" style={textStyle}>
+        {(value || placeholder || "") + "\u200b"}
+      </div>
+      <textarea
+        value={value}
+        onChange={(e) => onChange(singleLine ? e.target.value.replace(/\s*[\r\n]+\s*/g, " ") : e.target.value)}
+        onKeyDown={(e) => {
+          if (singleLine && e.key === "Enter" && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
+        placeholder={placeholder}
+        rows={minRows}
+        style={textStyle}
+      />
+    </div>
+  );
+}
+
 // Riquadro anteprima + upload immagine, usato per le copertine di eventi e
 // sondaggi (light/dark). Un solo componente condiviso invece di due copie
 // identiche in ciascun form.

@@ -1421,7 +1421,8 @@ input[type="time"]::-webkit-date-and-time-value {
   }
   .modal-page input,
   .modal-page select,
-  .modal-page textarea {
+  .modal-page textarea,
+  .modal-page .autogrow-mirror {
     font-size: 16px !important;
   }
 }
@@ -1463,7 +1464,8 @@ input[type="time"]::-webkit-date-and-time-value {
 @media (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
   select,
-  textarea {
+  textarea,
+  .autogrow > .autogrow-mirror {
     font-size: 16px !important;
   }
 }
@@ -1520,4 +1522,29 @@ textarea:focus-visible,
   .skeleton {
     animation: none;
   }
+}
+
+/* AutoGrowTextarea (admin/ui.tsx): copia invisibile e textarea occupano la
+   stessa cella, quindi la textarea è sempre alta quanto il suo testo. */
+.autogrow {
+  display: grid;
+  min-width: 0;
+}
+.autogrow > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.autogrow > .autogrow-mirror {
+  visibility: hidden;
+  pointer-events: none;
+}
+.autogrow > textarea {
+  resize: none;
+  overflow: hidden;
+  transition: box-shadow 0.15s;
+}
+.autogrow > textarea:focus {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent);
 }
