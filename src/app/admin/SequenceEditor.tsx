@@ -17,7 +17,6 @@ import {
   Eye,
   Flag,
   GripVertical,
-  Mail,
   Plus,
   Replace,
   Repeat,
@@ -29,7 +28,6 @@ import {
   Sparkles,
   Trash2,
   Undo2,
-  UserCheck,
   X,
 } from "lucide-react";
 import {
@@ -53,12 +51,11 @@ import { COLORS, withAlpha } from "./colors";
 import { AutoGrowTextarea, Field, FieldGroup, Modal, Switch, inputStyle, useConfirm } from "./ui";
 import { swapSides } from "./utils";
 import { saveSequence, deleteSequence, fetchSequenceTemplate } from "./data";
-import { notifySequenceAssigned } from "./actions";
 import { setLeaveGuard } from "./leaveGuard";
 import { PoseEditModal } from "./PoseEditModal";
 import { DrishtiPicker } from "./DrishtiPicker";
-import { EmailPreviewModal } from "./EmailPreviewModal";
-import { sequenceAssignedEmailHtml } from "@/lib/emailTemplates";
+import { NotifySequenceModal } from "./NotifySequenceModal";
+import { useAdmin } from "./AdminShell";
 import { poseDisplayName, poseDisplayNameIt, poseDisplayImage, poseDisplayDrishti, isAshtangaClassType } from "./poseDisplay";
 import { PoseDetailModal } from "./PoseDetailModal";
 import { PrintSheet, SheetItemRow, buildSheetText, printSequenceSheet, expandSheetItem, expandBlockSheetRows, type SheetRow } from "./sequenceSheet";
@@ -418,10 +415,9 @@ export function SequenceEditor({
   const [visibility, setVisibility] = useState<SequenceVisibility>(
     sequence?.isShowcase ? "showcase" : sequence?.isPublic ? "catalog" : "private"
   );
-  const [notifyEmail, setNotifyEmail] = useState(false);
-  const [notifySiteNotice, setNotifySiteNotice] = useState(false);
-  const [excludedNotifyIds, setExcludedNotifyIds] = useState<string[]>([]);
-  const [showEmailPreview, setShowEmailPreview] = useState(false);
+  const { showToast } = useAdmin();
+  // Finestra "Avvisa": gli allievi già selezionati quando si apre.
+  const [notifyIds, setNotifyIds] = useState<string[] | null>(null);
   const [clientQuery, setClientQuery] = useState("");
   const [clientPickerOpen, setClientPickerOpen] = useState(false);
   const clientPickerRef = useRef<HTMLDivElement>(null);
@@ -616,17 +612,10 @@ export function SequenceEditor({
   // salvata la prima volta.
   const sheetTitle = name.trim() || (personLabel ? `Sequenza per ${personLabel}` : "Sequenza");
 
-  // Solo i clienti appena aggiunti in questa modifica possono essere avvisati:
-  // chi era già assegnato ha già ricevuto (o rifiutato) la notifica la volta
-  // scorsa, riproporla ad ogni salvataggio sarebbe spam. Solo chi ha un
-  // account riceve davvero email/avvisi (stesso motivo dei sondaggi).
-  const previouslyAssignedIds = sequence?.clientIds ?? [];
-  const newlyAssignedClients = selectedClients.filter((c) => !previouslyAssignedIds.includes(c.id) && c.hasAccount && !c.disabled);
-  const notifyRecipients = newlyAssignedClients.filter((c) => !excludedNotifyIds.includes(c.id));
-
-  function toggleNotifyRecipient(id: string) {
-    setExcludedNotifyIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
-  }
+  // Si può avvisare chi è già collegato nella versione salvata e ha un account.
+  const savedClientIds = sequence?.clientIds ?? [];
+  const canNotify = (c: ClientItem) => c.hasAccount && !c.disabled;
+  const notifiable = selectedClients.filter((c) => savedClientIds.includes(c.id) && canNotify(c));
   const clientSuggestions = clientQuery.trim()
     ? clients.filter((c) => c.name.toLowerCase().includes(clientQuery.trim().toLowerCase()) && !clientIds.includes(c.id))
     : clients.filter((c) => !clientIds.includes(c.id));
@@ -1114,22 +1103,11 @@ export function SequenceEditor({
         }),
       });
 
-      // Invio in background, non bloccante: come per le altre email di questo
-      // progetto, un problema nell'invio non deve mai impedire il salvataggio
-      // né tenere l'admin in attesa (vedi notifyClassFull in lib/notifications.ts).
-      if ((notifyEmail || notifySiteNotice) && notifyRecipients.length > 0) {
-        notifySequenceAssigned(saved.id, saved.name, {
-          sendEmail: notifyEmail,
-          sendSiteNotice: notifySiteNotice,
-          clientIds: notifyRecipients.map((c) => c.id),
-        }).catch(() => {});
-      }
-
-      setNotifyEmail(false);
-      setNotifySiteNotice(false);
-      setExcludedNotifyIds([]);
       setBaseline(snapshot);
       onSaved(saved);
+      // Allievi appena collegati: dopo il salvataggio si propone di avvisarli.
+      const added = selectedClients.filter((c) => !savedClientIds.includes(c.id) && canNotify(c));
+      if (added.length > 0) setNotifyIds(added.map((c) => c.id));
       return true;
     } catch {
       setError("Salvataggio non riuscito. Le modifiche sono ancora qui, riprova.");
@@ -1303,70 +1281,28 @@ export function SequenceEditor({
         </div>
       </div>
 
-      {newlyAssignedClients.length > 0 && (
-        <div className="mb-4 p-3 rounded-lg" style={{ background: withAlpha(COLORS.primary, 8), border: `1px solid ${withAlpha(COLORS.primary, 25)}` }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.heading }} className="mb-2">
-            Avvisare {newlyAssignedClients.length === 1 ? "l'allievo appena assegnato" : "gli allievi appena assegnati"}?
-          </div>
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <label className="flex items-center gap-2" style={{ fontSize: 12.5, color: COLORS.ink }}>
-                <input type="checkbox" checked={notifyEmail} onChange={(e) => setNotifyEmail(e.target.checked)} />
-                <Mail size={13} /> Notifica via email
-              </label>
-              {notifyEmail && (
-                <button
-                  type="button"
-                  onClick={() => setShowEmailPreview(true)}
-                  className="flex items-center gap-1 text-xs font-semibold flex-shrink-0"
-                  style={{ color: COLORS.primaryDark }}
-                >
-                  <Eye size={12} /> Anteprima email
-                </button>
-              )}
-            </div>
-            <label className="flex items-center gap-2" style={{ fontSize: 12.5, color: COLORS.ink }}>
-              <input type="checkbox" checked={notifySiteNotice} onChange={(e) => setNotifySiteNotice(e.target.checked)} />
-              <Bell size={13} /> Notifica via avviso sito
-            </label>
-          </div>
-
-          {(notifyEmail || notifySiteNotice) && newlyAssignedClients.length > 1 && (
-            <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${withAlpha(COLORS.primary, 20)}` }}>
-              <div className="flex items-center gap-1.5 mb-1.5" style={{ fontSize: 12, fontWeight: 600, color: COLORS.inkSoft }}>
-                <UserCheck size={13} /> Destinatari
-              </div>
-              <div className="flex flex-col rounded-lg" style={{ border: `1px solid ${COLORS.border}`, background: COLORS.card }}>
-                {newlyAssignedClients.map((c) => {
-                  const included = !excludedNotifyIds.includes(c.id);
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => toggleNotifyRecipient(c.id)}
-                      className="flex items-center gap-2 text-left px-2.5 py-1.5"
-                      style={{ fontSize: 12.5, borderBottom: `1px solid ${COLORS.border}` }}
-                    >
-                      <input type="checkbox" checked={included} onChange={() => toggleNotifyRecipient(c.id)} onClick={(e) => e.stopPropagation()} />
-                      <span style={{ color: included ? COLORS.ink : COLORS.inkSoft, textDecoration: included ? "none" : "line-through" }}>{c.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
+      {notifiable.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setNotifyIds(notifiable.map((c) => c.id))}
+          className="flex items-center gap-2 px-4 mb-4 rounded-lg text-sm font-semibold"
+          style={{ minHeight: 44, color: COLORS.primaryDark, border: `1px solid ${withAlpha(COLORS.primary, 45)}` }}
+        >
+          <Bell size={16} /> {notifiable.length === 1 ? `Avvisa ${notifiable[0].name}` : "Avvisa gli allievi"}
+        </button>
       )}
 
-      {showEmailPreview && (
-        <EmailPreviewModal
-          subject={`Nuova sequenza — ${name.trim() || "Titolo sequenza"}`}
-          html={sequenceAssignedEmailHtml({
-            fullName: "Nome Cognome",
-            sequenceName: name.trim() || "Titolo sequenza",
-            sequenceUrl: `https://imayoga.app/area/sequenze/…`,
-          })}
-          onClose={() => setShowEmailPreview(false)}
+      {sequence && notifyIds && notifiable.length > 0 && (
+        <NotifySequenceModal
+          sequenceId={sequence.id}
+          sequenceName={sequence.name}
+          clients={notifiable}
+          initialIds={notifyIds}
+          onClose={() => setNotifyIds(null)}
+          onSent={(message) => {
+            setNotifyIds(null);
+            showToast(message);
+          }}
         />
       )}
 
